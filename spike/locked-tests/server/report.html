@@ -26,7 +26,7 @@ button{font:inherit;min-height:40px;padding:0 16px;border-radius:8px;border:0;ba
 <div class="scroll"><table id="t1"></table></div>
 
 <h2>Test 2: lock-screen and AirPods buttons reach the page and the server</h2>
-<p>One row per media button press. Delay is the time from the press on the phone to the server receiving it. Pass means it arrived within 3 s while the page was hidden. A long delay means iOS held the request until you unlocked.</p>
+<p>One row per media button press. Delay is the time from the press on the phone to the server receiving it, corrected for the difference between the phone's and the server's clocks. Pass means it arrived within 3 s while the page was hidden. A long delay means iOS held the request until you unlocked.</p>
 <div class="scroll"><table id="t2"></table></div>
 
 <h2>Test 3: the Even Hub app keeps running while locked</h2>
@@ -70,11 +70,17 @@ function audioRows(events) {
     });
 }
 
+// The phone's clock and the server's clock differ by a fixed amount, so the fastest delivery marks zero delay.
+function estimateClockOffsetMs(events) {
+  return Math.min(...events.filter((event) => event.client_ms).map((event) => event.recv_ms - event.client_ms));
+}
+
 function handlerRows(events) {
+  const clockOffsetMs = estimateClockOffsetMs(events);
   return events
     .filter((event) => event.page === 'safari' && event.kind === 'handler')
     .map((event) => {
-      const delay_secs = (event.recv_ms - event.client_ms) / 1000;
+      const delay_secs = (event.recv_ms - event.client_ms - clockOffsetMs) / 1000;
       const result = event.hidden
         ? verdict(delay_secs <= HANDLER_MAX_DELAY_SECS, 'pass', 'held until unlock')
         : '<span class="info">not locked, does not count</span>';
