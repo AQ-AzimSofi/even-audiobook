@@ -56,6 +56,8 @@ export function createRelay(): Relay {
       if (message) dispatch(socket, message);
     });
     socket.on('close', () => roles.delete(socket));
+    // ws closes the socket itself after a protocol error; without a listener the error would end the process.
+    socket.on('error', (error) => console.error('relay socket error', error.message));
   });
 
   setInterval(() => {
