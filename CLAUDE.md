@@ -30,7 +30,7 @@ yomi-sapo reader (Safari, iPhone)  --lines-->   cloud relay              --lines
 
 Two display modes in the glasses app (`glasses/src/main.ts`):
 - `lines`: the reader sends previous / current / next text. Used by yomi-sapo. Works with TTS books.
-- `anchor`: `{playing, position_secs, at_ms, rate}` + `timings.json`; the glasses compute the position from the
+- `anchor`: `{bookId, playing, positionSecs, atMs, rate}` + `timings.json`; the glasses compute the position from the
   phone clock. Used by `web/`. PC relay only.
 
 ## Commands
