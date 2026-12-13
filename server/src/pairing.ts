@@ -1,3 +1,5 @@
+import net from 'node:net';
+
 type ReaderLinkOptions = {
   readerUrl: string;
   relayOrigin: string;
@@ -13,9 +15,23 @@ const escapeHtml = (text: string) => text.replace(/[&<>"']/g, (character) => HTM
  * fragment, which the browser never sends to the reader's server.
  */
 export function buildReaderLink({ readerUrl, relayOrigin, token }: ReaderLinkOptions): string {
-  const relayUrl = `${relayOrigin.replace(/^http/, 'ws')}/ws`;
-  const fragment = new URLSearchParams({ relay: relayUrl, token }).toString();
+  const relayUrl = new URL('/ws', relayOrigin);
+  relayUrl.protocol = 'wss:';
+  const fragment = new URLSearchParams({ relay: relayUrl.toString(), token }).toString();
   return `${readerUrl.replace(/\/$/, '')}/glasses-link#${fragment}`;
+}
+
+/**
+ * Whether a Host header names this machine directly: an IP address, localhost, or the relay's own
+ * tailnet name. Any other name could be a page's own domain rebound to this machine to read the token.
+ */
+export function isDirectHost(hostHeader: string | undefined, relayOrigin: string | null): boolean {
+  if (!hostHeader || !URL.canParse(`http://${hostHeader}`)) return false;
+  const hostname = new URL(`http://${hostHeader}`).hostname.replace(/^\[|\]$/g, '');
+  if (net.isIP(hostname) || hostname === 'localhost') return true;
+  if (!relayOrigin) return false;
+  const relayHost = new URL(relayOrigin).hostname;
+  return hostname === relayHost || hostname === relayHost.split('.')[0];
 }
 
 export function renderPairPage(readerLink: string | null): string {

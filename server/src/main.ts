@@ -5,7 +5,7 @@ import type { AccessDecision } from './access.ts';
 import { loadConfig } from './config.ts';
 import { serveStatic, sendJson, streamFileWithRanges } from './http.ts';
 import { readCues, scanLibrary } from './library.ts';
-import { buildReaderLink, renderPairPage } from './pairing.ts';
+import { buildReaderLink, isDirectHost, renderPairPage } from './pairing.ts';
 import type { BookFiles } from './library.ts';
 import { createRelay } from './relay.ts';
 
@@ -40,8 +40,9 @@ function handleBookRoute(req: http.IncomingMessage, res: http.ServerResponse, ma
 }
 
 // Only reachable from the home network or the tailnet: the access check refuses /pair through the tunnel, since the page holds the token.
-function sendPairPage(res: http.ServerResponse): void {
+function sendPairPage(req: http.IncomingMessage, res: http.ServerResponse): void {
   const { readerUrl, relayOrigin, relayToken } = config;
+  if (!isDirectHost(req.headers.host, relayOrigin)) return sendJson(res, 403, { error: 'forbidden' });
   const readerLink = relayOrigin ? buildReaderLink({ readerUrl, relayOrigin, token: relayToken }) : null;
   res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' });
   res.end(renderPairPage(readerLink));
@@ -60,7 +61,7 @@ function handleRequest(req: http.IncomingMessage, res: http.ServerResponse): voi
   if (bookRoute) return handleBookRoute(req, res, bookRoute);
   if (url.pathname.startsWith('/api/')) return sendJson(res, 404, { error: 'not found' });
   if (url.pathname === '/ws') return sendJson(res, 426, { error: 'WebSocket upgrade required' });
-  if (url.pathname === '/pair') return sendPairPage(res);
+  if (url.pathname === '/pair') return sendPairPage(req, res);
   serveStatic(res, config.webDistDir, url.pathname);
 }
 
