@@ -9,11 +9,11 @@ const MEDIA_ACTIONS: [MediaSessionAction, PlayerAction | 'play' | 'pause'][] = [
 
 // iOS ignores handlers registered before playback starts, so this runs on every 'playing' event.
 // Previous and next track move by one line, which is what AirPods double and triple presses send.
-export function bindMediaSession(audio: HTMLAudioElement, title: string, run: (action: PlayerAction) => void): void {
+export function bindMediaSession(audio: HTMLAudioElement, getTitle: () => string, run: (action: PlayerAction) => void): void {
   if (!('mediaSession' in navigator)) return;
   const session = navigator.mediaSession;
   audio.addEventListener('playing', () => {
-    session.metadata = new MediaMetadata({ title, artist: 'even-audiobook' });
+    session.metadata = new MediaMetadata({ title: getTitle(), artist: 'even-audiobook' });
     MEDIA_ACTIONS.forEach(([mediaAction, action]) => {
       session.setActionHandler(mediaAction, () => {
         if (action === 'play') return void audio.play();
