@@ -49,6 +49,7 @@ function handleRequest(req: http.IncomingMessage, res: http.ServerResponse): voi
   const bookRoute = /^\/api\/books\/([^/]+)\/(timings|audio)$/.exec(url.pathname);
   if (bookRoute) return handleBookRoute(req, res, bookRoute);
   if (url.pathname.startsWith('/api/')) return sendJson(res, 404, { error: 'not found' });
+  if (url.pathname === '/ws') return sendJson(res, 426, { error: 'WebSocket upgrade required' });
   serveStatic(res, config.webDistDir, url.pathname);
 }
 
