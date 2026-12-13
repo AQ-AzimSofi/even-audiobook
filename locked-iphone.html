@@ -68,6 +68,7 @@ ol.tests .n{grid-row:span 2;font:700 22px "Inter Tight",sans-serif;color:var(--u
 </style>
 </head>
 <body>
+<p style="margin:0;padding:12px max(5vw,16px);background:#20405a;color:#fff;font:15px/1.5 Inter,system-ui,sans-serif">Research page from before the lock tests. The tests passed for option 2, the Safari web app, which is the plan that was built; the hybrid and its tests below are the fallback. Results: spike/locked-tests/RESULTS.md.</p>
 <nav class="scroll" aria-label="Sections"><a href="#what">What stops</a><a href="#fixes">Five fixes</a><a href="#hybrid">How the hybrid syncs</a><a href="#controls">Controls</a><a href="#tests">Test first</a><a href="#sources">Sources</a></nav>
 
 <section class="band" id="what">
@@ -100,7 +101,7 @@ ol.tests .n{grid-row:span 2;font:700 22px "Inter Tight",sans-serif;color:var(--u
    <div class="card pick">
     <span class="tag t-acc">2. Safari web app (try first)</span>
     <h3>A web page in Safari plays the audio; the Even Hub app shows the lines</h3>
-    <dl class="rows"><dt>How</dt><dd>Same anchor sync as the hybrid, but Safari plays the audio, so there is nothing to install. It could be a page in yomi-sapo.</dd><dt>Cost</dt><dd>Small. A web page plus the relay.</dd><dt>Risk</dt><dd>Tested: while locked, every AirPods press reached the server within 0.04 s, and glasses taps and swipes changed the audio with about 1 to 2 s of lag (spike/locked-tests/RESULTS.md). Test kit: <code>spike/locked-tests</code>.</dd></dl>
+    <dl class="rows"><dt>How</dt><dd>Same anchor sync as the hybrid, but Safari plays the audio, so there is nothing to install. It could be a page in yomi-sapo.</dd><dt>Cost</dt><dd>Small. A web page plus the relay.</dd><dt>Risk</dt><dd>Tested: while locked, every AirPods press reached the server within 0.04 s, and glasses taps and swipes changed the audio with about 1 s of lag on average, up to 2 s (spike/locked-tests/RESULTS.md). Test kit: <code>spike/locked-tests</code>.</dd></dl>
    </div>
    <div class="card">
     <span class="tag pill y">3. Native hybrid (fallback)</span>
@@ -167,14 +168,14 @@ ol.tests .n{grid-row:span 2;font:700 22px "Inter Tight",sans-serif;color:var(--u
 <section class="band alt" id="controls">
  <div class="wrap">
   <h2>Going back a line is a swipe</h2>
-  <p class="mute">Swipe up and down move between lines, so tap, double tap and long press stay free for other actions. In the hybrid, the AirPods controls work too, because the native player receives them.</p>
+  <p class="mute">Swipe up and down move between lines, so tap, double tap and long press stay free for other actions. The AirPods controls work too: the Safari player receives them while locked, as the native player would in the hybrid.</p>
   <div class="ctl">
    <div><b>Swipe up</b><span>back one line</span></div>
    <div><b>Swipe down</b><span>forward one line</span></div>
    <div><b>Tap</b><span>play / pause</span></div>
    <div><b>Double tap</b><span>replay current line</span></div>
    <div><b>Long press</b><span>show rephrased line</span></div>
-   <div><b>AirPods previous / next track</b><span>back / forward one line (hybrid only)</span></div>
+   <div><b>AirPods previous / next track</b><span>back / forward one line</span></div>
   </div>
  </div>
 </section>
