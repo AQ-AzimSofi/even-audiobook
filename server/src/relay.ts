@@ -25,7 +25,8 @@ export function createRelay(): Relay {
   const server = new WebSocketServer({ noServer: true });
   const roles = new Map<WebSocket, ClientRole>();
   const aliveSockets = new WeakSet<WebSocket>();
-  // The glasses follow whichever player spoke last, so an anchor clears the lines and lines clear the anchor.
+  // The glasses follow whichever player is reading: lines clear the anchor, and a playing anchor clears the lines.
+  // A paused anchor does not, since the Safari player resends its saved one on every reconnect.
   const state = { anchor: null as Anchor | null, anchorReceivedMs: 0, lines: null as Lines | null };
 
   const send = (socket: WebSocket, message: ServerMessage) => {
@@ -46,11 +47,13 @@ export function createRelay(): Relay {
       send(socket, { type: 'lines', lines: state.lines });
     },
     anchor: (_socket, message) => {
-      const hadLines = state.lines !== null;
+      const takesOverFromLines = state.lines !== null && message.anchor.playing;
       state.anchor = message.anchor;
       state.anchorReceivedMs = Date.now();
-      state.lines = null;
-      if (hadLines) broadcast('glasses', { type: 'lines', lines: null });
+      if (takesOverFromLines) {
+        state.lines = null;
+        broadcast('glasses', { type: 'lines', lines: null });
+      }
       broadcast('glasses', { type: 'anchor', anchor: message.anchor });
     },
     lines: (_socket, message) => {
