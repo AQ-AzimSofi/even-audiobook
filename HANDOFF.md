@@ -28,11 +28,14 @@ in sync with audio playing from the iPhone through AirPods.
   sent only on play/pause/seek. The display computes
   `position_secs + (Date.now() - at_ms) / 1000 * rate`.
 - Until then, use the screen-on version (Auto-Lock: Never) with the audio in the Even Hub app.
+- Cheaper option to try first (Safari web app): a Safari page plays the audio instead of a native app,
+  with the same anchor relay. Nothing to install, could live in yomi-sapo. Likely limit: glasses swipes
+  wait until unlock, so use AirPods buttons while locked. Test kit: `spike/locked-tests` (PR #2).
 
 ## Next steps (on the Mac)
 1. Spike plan A: Vite + `@evenrealities/even_hub_sdk`, play `<audio>`, push lines;
    load with `evenhub qr --url http://<lan-ip>:5173`.
-2. Hybrid tests: (1) Beta build keeps setInterval + fetch alive 10 min locked,
+2. Run `spike/locked-tests` (README there) on the iPhone. Then the native hybrid tests if needed: (1) Beta build keeps setInterval + fetch alive 10 min locked,
    (2) native player keeps playing and posting anchors while locked,
    (3) drift/latency over 30 min (subtract AVAudioSession.outputLatency).
 3. Native app install: Xcode + free Apple ID (7-day re-sign, Developer Mode on the iPhone),
