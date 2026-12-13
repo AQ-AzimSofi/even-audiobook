@@ -64,6 +64,12 @@ const server = http.createServer((req, res) => {
 });
 
 server.on('upgrade', (req, socket, head) => {
+  // Node drops its own listener when it hands over the socket; a client reset would otherwise end the process.
+  socket.on('error', () => socket.destroy());
+  if (!URL.canParse(req.url ?? '/', 'http://localhost')) {
+    socket.end('HTTP/1.1 400 Bad Request\r\n\r\n');
+    return;
+  }
   const url = new URL(req.url ?? '/', 'http://localhost');
   const isRelayPath = url.pathname === '/ws';
   if (!isRelayPath || decideAccess(req, url) !== 'allow') {
