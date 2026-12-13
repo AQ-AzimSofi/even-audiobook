@@ -1,4 +1,5 @@
 import http from 'node:http';
+import type { Duplex } from 'node:stream';
 import { checkAccess } from './access.ts';
 import type { AccessDecision } from './access.ts';
 import { loadConfig } from './config.ts';
@@ -63,17 +64,23 @@ const server = http.createServer((req, res) => {
   }
 });
 
+// end() alone leaves a half-open socket when the client never closes its side, so it is destroyed once the reply is out.
+function rejectUpgrade(socket: Duplex, statusLine: string): void {
+  socket.once('finish', () => socket.destroy());
+  socket.end(`HTTP/1.1 ${statusLine}\r\n\r\n`);
+}
+
 server.on('upgrade', (req, socket, head) => {
   // Node drops its own listener when it hands over the socket; a client reset would otherwise end the process.
   socket.on('error', () => socket.destroy());
   if (!URL.canParse(req.url ?? '/', 'http://localhost')) {
-    socket.end('HTTP/1.1 400 Bad Request\r\n\r\n');
+    rejectUpgrade(socket, '400 Bad Request');
     return;
   }
   const url = new URL(req.url ?? '/', 'http://localhost');
   const isRelayPath = url.pathname === '/ws';
   if (!isRelayPath || decideAccess(req, url) !== 'allow') {
-    socket.end('HTTP/1.1 403 Forbidden\r\n\r\n');
+    rejectUpgrade(socket, '403 Forbidden');
     return;
   }
   relay.handleUpgrade(req, socket, head);
