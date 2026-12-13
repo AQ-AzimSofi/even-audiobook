@@ -1,19 +1,20 @@
 # even-audiobook
 
-Listen to an audiobook on your iPhone and read it line by line on Even Realities G2 glasses,
-with the phone locked.
+Read what your iPhone is reading, line by line, on Even Realities G2 glasses, with the phone locked.
 
 ```
-Safari player (iPhone)  --anchor-->  server  --anchor-->  glasses app (Even Hub)
-   plays the audio       <-command--  relay  <-command--   shows previous / current / next line
+yomi-sapo reader (Safari)  --lines-->   relay  --lines-->   glasses app (Even Hub)
+  plays the audio          <-command--         <-command--   shows previous / current / next line
 ```
 
-- The **Safari player** plays the audio and publishes an anchor (`playing`, position, time) on play, pause and seek.
-- The **glasses app** works out the current line from the anchor and the phone's clock, so text moves with no traffic.
-- Swipes and taps on the glasses go back through the server to the player.
-- Line timings come from yomi-sapo (`align-transcript.py` writes `<audio>.timings.json`).
+- The main reader is [yomi-sapo](https://yomi-sapo.click). It sends the sentence it reads; taps and swipes on the
+  glasses come back as play/pause, previous, next and replay.
+- The relay runs on AWS as part of yomi-sapo (`wss://relay.yomi-sapo.click/ws`). The PC relay in `server/` is the
+  original version and still serves the first Safari player in `web/`, which plays a local audiobook and sends
+  playback anchors instead of text.
 
-Why this shape, and the lock-screen test results: `HANDOFF.md`, `spike/locked-tests/RESULTS.md`.
+Why this shape, and the lock-screen test results: `HANDOFF.md`, `spike/locked-tests/RESULTS.md`,
+`spike/yomi-lock-test/RESULTS.md`. Working notes for Claude Code: `CLAUDE.md`.
 
 ## Packages
 
@@ -26,7 +27,7 @@ Why this shape, and the lock-screen test results: `HANDOFF.md`, `spike/locked-te
 
 ## Setup
 
-Needs Node 24+, `cloudflared`, an Even Hub developer account, and a library folder:
+For the PC relay and the Safari player: Node 24+, an Even Hub developer account, and a library folder:
 
 ```
 library/
@@ -45,12 +46,16 @@ npm start                   # server on http://localhost:8787
 
 ## Use
 
-1. Start a tunnel for the glasses app, and put its address in `.env` as `RELAY_ORIGIN`:
-   `cloudflared tunnel --url http://localhost:8787`
-2. `npm run pack`, then upload `glasses/even-audiobook.ehpk` at hub.evenrealities.com,
-   promote it to Beta, and install it from the Even app. A new tunnel address needs a new pack.
-3. On the iPhone, on the same Wi-Fi, open `http://<computer-ip>:8787` in Safari and pick a book.
-4. Open Even Audiobook on the glasses. Lock the phone and listen.
+With yomi-sapo (normal use):
+1. Install Even Audiobook from the Beta list in the Even app.
+2. In Safari on the iPhone, open https://yomi-sapo.click/glasses-link and tap **Use the yomi-sapo relay**.
+3. Play a book in yomi-sapo with the audiobook on, open Even Audiobook on the glasses, and lock the phone.
+
+With the PC relay and the Safari player:
+1. Make the PC reachable over https (Tailscale serve, or `cloudflared tunnel --url http://localhost:8787`)
+   and put that address in `.env` as `RELAY_ORIGIN`.
+2. `npm run pack`, upload `glasses/even-audiobook.ehpk` at hub.evenrealities.com and promote it to Beta.
+3. Open the player from the phone and pick a book. `/pair` links yomi-sapo to this relay instead.
 
 | Control | Action |
 | --- | --- |
@@ -59,6 +64,6 @@ npm start                   # server on http://localhost:8787
 | Glasses double tap | Replay the current line |
 | AirPods press twice / three times | Next / previous line |
 
-Through the tunnel only `/ws` and the timings are reachable, and only with `RELAY_TOKEN`.
-Audio and the player stay on the home network. The token is baked into the glasses package,
-so change it (and re-pack) if the package leaks.
+The token is baked into the glasses package, so never publish the `.ehpk`; change the token (and re-pack)
+if it leaks. On the PC relay, only `/ws` and the timings are reachable from outside the home network, and
+only with `RELAY_TOKEN`.
