@@ -1,0 +1,131 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Locked test report</title>
+<style>
+body{margin:0;padding:24px max(4vw,16px);font:15px/1.5 system-ui,sans-serif;background:#10201b;color:#eef5f1}
+h1{margin:0 0 4px}h2{margin:28px 0 8px}
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:14px}
+th,td{text-align:left;padding:6px 10px;border-bottom:1px solid #2a4a41;white-space:nowrap}
+th{color:#9fb8ae;font-weight:600}
+.pass{color:#7fe0a6;font-weight:600}.fail{color:#ff6b6b;font-weight:600}.info{color:#ffd166}
+p{max-width:75ch;color:#9fb8ae}
+button{font:inherit;min-height:40px;padding:0 16px;border-radius:8px;border:0;background:#ff8a6b;color:#20110b;font-weight:600}
+</style>
+</head>
+<body>
+<h1>Locked iPhone test report</h1>
+<p id="summary">Loading events...</p>
+<button id="reload">Reload</button>
+
+<h2>Test 1: Safari keeps playing while locked</h2>
+<p>One row per time the Safari tab came back into view. Pass means the audio moved forward for at least 90% of the time it was hidden. Lock periods where you seeked do not count; if you paused, expect a lower number.</p>
+<div class="scroll"><table id="t1"></table></div>
+
+<h2>Test 2: lock-screen and AirPods buttons reach the page and the server</h2>
+<p>One row per media button press. Delay is the time from the press on the phone to the server receiving it, corrected for the difference between the phone's and the server's clocks. Pass means it arrived within 3 s while the page was hidden. A long delay means iOS held the request until you unlocked.</p>
+<div class="scroll"><table id="t2"></table></div>
+
+<h2>Test 3: the Even Hub app keeps running while locked</h2>
+<p>The glasses app reports every 5 s. Gaps longer than 15 s mean it was paused. Lifecycle events from the Even app are listed too.</p>
+<div class="scroll"><table id="t3"></table></div>
+
+<h2>Glasses swipes and taps reaching Safari</h2>
+<p>Commands sent from the glasses, and when Safari applied them. A delay of minutes means the command waited until you unlocked.</p>
+<div class="scroll"><table id="t4"></table></div>
+
+<script>
+{
+const HANDLER_MAX_DELAY_SECS = 3;
+const HUB_MAX_GAP_SECS = 15;
+const AUDIO_MIN_RATIO = 0.9;
+
+const escapeHtml = (value) => String(value).replace(/[&<>"']/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
+const clock = (ms) => new Date(ms).toLocaleTimeString();
+const secs = (value) => Number(value).toFixed(1);
+const verdict = (isPass, passText, failText) => `<span class="${isPass ? 'pass' : 'fail'}">${isPass ? passText : failText}</span>`;
+
+function renderTable(id, headers, rows) {
+  const table = document.getElementById(id);
+  if (rows.length === 0) {
+    table.innerHTML = '<tr><td class="info">No data yet</td></tr>';
+    return;
+  }
+  const head = `<tr>${headers.map((header) => `<th>${escapeHtml(header)}</th>`).join('')}</tr>`;
+  table.innerHTML = head + rows.map((cells) => `<tr>${cells.map((cell) => `<td>${cell}</td>`).join('')}</tr>`).join('');
+}
+
+function audioRows(events) {
+  return events
+    .filter((event) => event.page === 'safari' && event.kind === 'visible' && event.hidden_secs > 5)
+    .map((event) => {
+      const ratio = event.audio_advanced_secs / event.hidden_secs;
+      const result = event.seeks_while_hidden > 0
+        ? '<span class="info">buttons pressed, does not count</span>'
+        : verdict(ratio >= AUDIO_MIN_RATIO, 'pass', 'audio stopped');
+      return [clock(event.client_ms), secs(event.hidden_secs), secs(event.audio_advanced_secs), ratio.toFixed(2), result];
+    });
+}
+
+// The phone's clock and the server's clock differ by a fixed amount, so the fastest delivery marks zero delay.
+function estimateClockOffsetMs(events) {
+  return Math.min(...events.filter((event) => event.client_ms).map((event) => event.recv_ms - event.client_ms));
+}
+
+function handlerRows(events) {
+  const clockOffsetMs = estimateClockOffsetMs(events);
+  return events
+    .filter((event) => event.page === 'safari' && event.kind === 'handler')
+    .map((event) => {
+      const delay_secs = (event.recv_ms - event.client_ms - clockOffsetMs) / 1000;
+      const result = event.hidden
+        ? verdict(delay_secs <= HANDLER_MAX_DELAY_SECS, 'pass', 'held until unlock')
+        : '<span class="info">not locked, does not count</span>';
+      return [clock(event.client_ms), escapeHtml(event.action), escapeHtml(event.via), String(event.hidden), secs(delay_secs), result];
+    });
+}
+
+function hubRows(events) {
+  const hubEvents = events.filter((event) => event.page === 'hub');
+  return hubEvents.map((event, index) => {
+    const previous = hubEvents.slice(0, index).reverse().find((candidate) => candidate.kind === 'tick');
+    const gap_secs = event.kind === 'tick' && previous ? (event.client_ms - previous.client_ms) / 1000 : null;
+    const gapCell = gap_secs === null ? '' : verdict(gap_secs <= HUB_MAX_GAP_SECS, secs(gap_secs), `${secs(gap_secs)} gap`);
+    const detail = event.kind === 'tick'
+      ? `line ${event.line}, updates ${event.updates_sent}, polls ok ${event.polls_ok} / failed ${event.polls_failed}`
+      : escapeHtml(event.detail ?? '');
+    return [clock(event.client_ms), escapeHtml(event.kind), gapCell, detail];
+  });
+}
+
+function commandRows(events) {
+  return events
+    .filter((event) => event.page === 'safari' && event.kind === 'command_applied')
+    .map((event) => [clock(event.client_ms), escapeHtml(event.action), secs(event.delay_ms / 1000), String(event.hidden)]);
+}
+
+function summarize(events) {
+  if (events.length === 0) return 'No events yet. Start the player and the glasses app.';
+  const first = events[0].recv_ms;
+  const last = events[events.length - 1].recv_ms;
+  return `${events.length} events from ${clock(first)} to ${clock(last)} (${secs((last - first) / 60000)} min).`;
+}
+
+async function load() {
+  const events = await (await fetch('/api/events', { cache: 'no-store' })).json();
+  document.getElementById('summary').textContent = summarize(events);
+  renderTable('t1', ['Back in view', 'Hidden (s)', 'Audio moved (s)', 'Ratio', 'Result'], audioRows(events));
+  renderTable('t2', ['Pressed', 'Action', 'Sent by', 'Locked', 'Delay (s)', 'Result'], handlerRows(events));
+  renderTable('t3', ['Time', 'Event', 'Gap since last tick (s)', 'Detail'], hubRows(events));
+  renderTable('t4', ['Applied', 'Action', 'Delay (s)', 'Page hidden'], commandRows(events));
+}
+
+document.getElementById('reload').addEventListener('click', load);
+load();
+}
+</script>
+</body>
+</html>
