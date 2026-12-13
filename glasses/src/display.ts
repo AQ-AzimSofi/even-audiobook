@@ -1,6 +1,6 @@
 import { CreateStartUpPageContainer, StartUpPageCreateResult, TextContainerProperty, TextContainerUpgrade } from '@evenrealities/even_hub_sdk';
 import type { EvenAppBridge } from '@evenrealities/even_hub_sdk';
-import type { Cue } from '@even-audiobook/shared';
+import type { Cue, Lines } from '@even-audiobook/shared';
 
 // The canvas is 576 x 288. Neighbouring lines are cut to one row so the current line keeps most of the space.
 const NEIGHBOUR_MAX_CHARS = 30;
@@ -32,6 +32,14 @@ export function screenForCue(cues: readonly Cue[], index: number): Screen {
     previous: truncate(cues[index - 1]?.text ?? '', NEIGHBOUR_MAX_CHARS),
     current: cues[index]?.text ?? '',
     next: truncate(cues[index + 1]?.text ?? '', NEIGHBOUR_MAX_CHARS),
+  };
+}
+
+export function screenForLines(lines: Lines): Screen {
+  return {
+    previous: truncate(lines.previous, NEIGHBOUR_MAX_CHARS),
+    current: lines.current,
+    next: truncate(lines.next, NEIGHBOUR_MAX_CHARS),
   };
 }
 
