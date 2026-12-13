@@ -1,0 +1,17 @@
+{
+  "name": "@even-audiobook/glasses",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vite --host 0.0.0.0 --port 5173 --strictPort",
+    "build": "vite build",
+    "pack": "node scripts/pack.mjs"
+  },
+  "dependencies": {
+    "@even-audiobook/shared": "*",
+    "@evenrealities/even_hub_sdk": "0.0.16"
+  },
+  "devDependencies": {
+    "vite": "8.4.2"
+  }
+}
