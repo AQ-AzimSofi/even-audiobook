@@ -203,3 +203,22 @@ test('relay_linesNullAfterTheFollowedReaderDied_clearsTheLines', async (t) => {
 
   assert.deepEqual(glasses.received.at(-1), { type: 'lines', lines: null });
 });
+
+test('relay_linesNullWhileTheOldReaderSocketLingers_clearsWhenItCloses', async (t) => {
+  const relay = await startRelay();
+  t.after(relay.close);
+  const glasses = await connect(relay.url, 'glasses');
+  const lingering = await connect(relay.url, 'player');
+  lingering.send({ type: 'lines', lines: LINES });
+  await settle();
+  const returning = await connect(relay.url, 'player');
+  t.after(() => [glasses, returning].forEach(({ socket }) => socket.close()));
+
+  returning.send({ type: 'lines', lines: null });
+  await settle();
+  assert.deepEqual(glasses.received.at(-1), { type: 'lines', lines: LINES });
+  lingering.socket.close();
+  await settle();
+
+  assert.deepEqual(glasses.received.at(-1), { type: 'lines', lines: null });
+});
