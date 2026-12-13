@@ -57,6 +57,7 @@ const server = http.createServer((req, res) => {
   try {
     handleRequest(req, res);
   } catch (error) {
+    if (error instanceof URIError) return sendJson(res, 400, { error: 'malformed path' });
     console.error(error);
     sendJson(res, 500, { error: 'internal error' });
   }
