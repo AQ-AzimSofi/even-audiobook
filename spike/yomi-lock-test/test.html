@@ -1,0 +1,156 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>yomi-sapo lock test</title>
+<style>
+  body { margin: 0; padding: 20px; background: #0f1d19; color: #eef5f1; font: 16px/1.5 system-ui, sans-serif; }
+  h1 { font-size: 22px; margin: 0 0 6px; }
+  p { color: #8fa89e; margin: 0 0 16px; }
+  button { display: block; width: 100%; min-height: 64px; margin: 0 0 12px; padding: 12px 16px; border: 1px solid #2a4a41;
+    border-radius: 12px; background: #172b25; color: inherit; font: inherit; text-align: left; }
+  button b { display: block; font-size: 17px; }
+  button span { color: #8fa89e; font-size: 14px; }
+  button.active { border-color: #9dffc4; }
+  #status { margin-top: 16px; padding: 12px; border-radius: 10px; background: #172b25; font-variant-numeric: tabular-nums; }
+</style>
+</head>
+<body>
+<h1>yomi-sapo lock test</h1>
+<p>Tap a mode, lock the phone right away, wait 2 minutes, unlock. Then the next mode.</p>
+<button data-mode="ttsNewElement"><b>1. TTS as yomi-sapo does it now</b><span>new audio element per sentence</span></button>
+<button data-mode="ttsOneElement"><b>2. TTS with one reused element</b><span>same element, next clip swapped in, lock-screen controls</span></button>
+<button data-mode="recordingPauseSeek"><b>3. Recording as yomi-sapo does it now</b><span>pause at each sentence end, seek, play again</span></button>
+<div id="status">Not started</div>
+<script>
+const CUE_SECS = 5;
+const statusBox = document.getElementById('status');
+const pending = [];
+const run = { mode: '', token: 0, sentences: 0 };
+
+function log(kind, extra = {}) {
+  pending.push(JSON.stringify({ kind, mode: run.mode, hidden: document.hidden, clientMs: Date.now(), ...extra }));
+  if (kind !== 'tick') flush();
+}
+
+function flush() {
+  if (pending.length === 0) return;
+  const body = pending.splice(0).join('\n');
+  fetch('/api/log', { method: 'POST', body, keepalive: true }).catch(() => navigator.sendBeacon('/api/log', body));
+}
+
+function showStatus(text) {
+  statusBox.textContent = `${run.mode || 'idle'}: ${text}`;
+}
+
+async function fetchClip(index) {
+  const response = await fetch(`/api/tts/${index}`);
+  if (!response.ok) return null;
+  return response.text();
+}
+
+function startSentence(index) {
+  run.sentences += 1;
+  log('sentence', { index });
+  showStatus(`sentence ${index}`);
+}
+
+function failPlay(error, index) {
+  log('play_error', { index, name: error?.name ?? 'Error', message: String(error?.message ?? error) });
+  showStatus(`play() refused at ${index}: ${error?.name}`);
+}
+
+// Mode 1 copies useAudioBook's TTS path: fetch the clip, then a fresh Audio per sentence started from 'ended'.
+async function ttsNewElement(token, count) {
+  const playIndex = async (index) => {
+    if (token !== run.token || index >= count) return log('done');
+    const clip = await fetchClip(index);
+    if (token !== run.token) return;
+    const audio = new Audio(`data:audio/mp3;base64,${clip}`);
+    audio.onended = () => playIndex(index + 1);
+    run.stopAudio = () => audio.pause();
+    try {
+      await audio.play();
+      startSentence(index);
+    } catch (error) {
+      failPlay(error, index);
+    }
+  };
+  await playIndex(0);
+}
+
+// Mode 2 keeps one element alive for the whole session and only swaps its source.
+async function ttsOneElement(token, count) {
+  const audio = run.sharedAudio ?? (run.sharedAudio = new Audio());
+  run.stopAudio = () => audio.pause();
+  const nextClip = { index: 0, promise: fetchClip(0) };
+  const playIndex = async (index) => {
+    if (token !== run.token || index >= count) return log('done');
+    const clip = await (nextClip.index === index ? nextClip.promise : fetchClip(index));
+    if (token !== run.token) return;
+    Object.assign(nextClip, { index: index + 1, promise: fetchClip(index + 1) });
+    audio.src = `data:audio/mp3;base64,${clip}`;
+    audio.onended = () => playIndex(index + 1);
+    try {
+      await audio.play();
+      startSentence(index);
+    } catch (error) {
+      failPlay(error, index);
+    }
+  };
+  bindMediaSession(audio);
+  await playIndex(0);
+}
+
+// Mode 3 copies useAudioBook's narration path: stop at the cue end, then seek and play() the next cue.
+async function recordingPauseSeek(token, count) {
+  const audio = run.bookAudio ?? (run.bookAudio = new Audio('/book.m4a'));
+  run.stopAudio = () => audio.pause();
+  const playCue = async (index) => {
+    if (token !== run.token || index >= count) return log('done');
+    const cueEnd = (index + 1) * CUE_SECS;
+    audio.ontimeupdate = () => {
+      if (audio.currentTime < cueEnd) return;
+      audio.ontimeupdate = null;
+      audio.pause();
+      playCue(index + 1);
+    };
+    audio.currentTime = index * CUE_SECS;
+    try {
+      await audio.play();
+      startSentence(index);
+    } catch (error) {
+      failPlay(error, index);
+    }
+  };
+  await playCue(0);
+}
+
+function bindMediaSession(audio) {
+  if (!('mediaSession' in navigator)) return;
+  navigator.mediaSession.metadata = new MediaMetadata({ title: 'yomi-sapo lock test', artist: run.mode });
+  navigator.mediaSession.setActionHandler('play', () => { log('media', { action: 'play' }); audio.play(); });
+  navigator.mediaSession.setActionHandler('pause', () => { log('media', { action: 'pause' }); audio.pause(); });
+}
+
+const MODES = { ttsNewElement, ttsOneElement, recordingPauseSeek };
+
+document.querySelectorAll('button[data-mode]').forEach((button) => {
+  button.addEventListener('click', async () => {
+    run.stopAudio?.();
+    run.token += 1;
+    run.mode = button.dataset.mode;
+    run.sentences = 0;
+    document.querySelectorAll('button').forEach((other) => other.classList.toggle('active', other === button));
+    const { count } = await (await fetch('/api/clip-count')).json();
+    log('start', { count });
+    MODES[run.mode](run.token, count);
+  });
+});
+
+document.addEventListener('visibilitychange', () => log('visibility'));
+setInterval(() => { log('tick', { sentences: run.sentences }); flush(); }, 2000);
+</script>
+</body>
+</html>
