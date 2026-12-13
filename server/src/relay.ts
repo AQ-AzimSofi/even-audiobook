@@ -27,7 +27,13 @@ export function createRelay(): Relay {
   const aliveSockets = new WeakSet<WebSocket>();
   // The glasses follow whichever player is reading: lines clear the anchor, and a playing anchor clears the lines.
   // A paused anchor does not, since the Safari player resends its saved one on every reconnect.
-  const state = { anchor: null as Anchor | null, anchorReceivedMs: 0, lines: null as Lines | null };
+  // Commands go only to the player the glasses are following, so a tap never also starts a second, paused player.
+  const state = {
+    anchor: null as Anchor | null,
+    anchorReceivedMs: 0,
+    lines: null as Lines | null,
+    followedPlayer: null as WebSocket | null,
+  };
 
   const send = (socket: WebSocket, message: ServerMessage) => {
     if (socket.readyState !== WebSocket.OPEN) return;
@@ -52,22 +58,30 @@ export function createRelay(): Relay {
       send(socket, { type: 'anchor', anchor: state.anchor });
       send(socket, { type: 'lines', lines: state.lines });
     },
-    anchor: (_socket, message) => {
+    anchor: (socket, message) => {
       const takesOverFromLines = state.lines !== null && message.anchor.playing;
+      if (state.lines === null || takesOverFromLines) state.followedPlayer = socket;
       state.anchor = message.anchor;
       state.anchorReceivedMs = Date.now();
       if (takesOverFromLines) clearLines();
       broadcast('glasses', { type: 'anchor', anchor: message.anchor });
     },
-    lines: (_socket, message) => {
+    lines: (socket, message) => {
       if (!message.lines) return clearLines();
+      state.followedPlayer = socket;
       const hadAnchor = state.anchor !== null;
       state.lines = message.lines;
       state.anchor = null;
       if (hadAnchor) broadcast('glasses', { type: 'anchor', anchor: null });
       broadcast('glasses', { type: 'lines', lines: message.lines });
     },
-    command: (_socket, message) => broadcast('player', { type: 'command', action: message.action, issuedMs: Date.now() }),
+    command: (_socket, message) => {
+      const command: ServerMessage = { type: 'command', action: message.action, issuedMs: Date.now() };
+      // A followed player that has gone (Safari reconnects on a new socket) falls back to every player.
+      const followed = state.followedPlayer;
+      if (followed && roles.get(followed) === 'player') return send(followed, command);
+      broadcast('player', command);
+    },
   };
 
   // A player that vanished mid-play would leave the glasses scrolling forever. Keeping the line (paused) rather than
