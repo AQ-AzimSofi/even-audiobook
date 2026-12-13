@@ -1,7 +1,9 @@
 import { PLAYER_ACTIONS } from '@even-audiobook/shared';
-import type { Anchor, ClientMessage, ClientRole, PlayerAction } from '@even-audiobook/shared';
+import type { Anchor, ClientMessage, ClientRole, Lines, PlayerAction } from '@even-audiobook/shared';
 
 const CLIENT_ROLES: readonly ClientRole[] = ['player', 'glasses'];
+// Far more than a sentence; it only stops a client from making the relay hold and forward megabytes.
+const MAX_LINE_CHARS = 2_000;
 
 type JsonRecord = Record<string, unknown>;
 
@@ -24,11 +26,24 @@ function parseAnchor(value: unknown): Anchor | null {
   return { bookId, playing, positionSecs, atMs, rate };
 }
 
+function parseLines(value: unknown): Lines | null {
+  if (!isRecord(value)) return null;
+  const { previous, current, next } = value;
+  const texts = [previous, current, next];
+  const isValid = texts.every((text) => typeof text === 'string' && text.length <= MAX_LINE_CHARS);
+  return isValid ? { previous: previous as string, current: current as string, next: next as string } : null;
+}
+
 const PARSERS: Record<string, (message: JsonRecord) => ClientMessage | null> = {
   hello: (message) => (CLIENT_ROLES.includes(message.role as ClientRole) ? { type: 'hello', role: message.role as ClientRole } : null),
   anchor: (message) => {
     const anchor = parseAnchor(message.anchor);
     return anchor ? { type: 'anchor', anchor } : null;
+  },
+  lines: (message) => {
+    if (message.lines === null) return { type: 'lines', lines: null };
+    const lines = parseLines(message.lines);
+    return lines ? { type: 'lines', lines } : null;
   },
   command: (message) => (PLAYER_ACTIONS.includes(message.action as PlayerAction) ? { type: 'command', action: message.action as PlayerAction } : null),
 };

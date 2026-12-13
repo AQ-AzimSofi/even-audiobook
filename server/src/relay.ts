@@ -2,7 +2,7 @@ import type http from 'node:http';
 import type { Duplex } from 'node:stream';
 import { WebSocket, WebSocketServer } from 'ws';
 import { computePositionSecs } from '@even-audiobook/shared';
-import type { Anchor, ClientMessage, ClientRole, ServerMessage } from '@even-audiobook/shared';
+import type { Anchor, ClientMessage, ClientRole, Lines, ServerMessage } from '@even-audiobook/shared';
 import { parseClientMessage } from './messages.ts';
 
 // Tunnels close idle connections, and a ping also reveals sockets that died while the phone slept.
@@ -25,7 +25,16 @@ export function createRelay(): Relay {
   const server = new WebSocketServer({ noServer: true });
   const roles = new Map<WebSocket, ClientRole>();
   const aliveSockets = new WeakSet<WebSocket>();
-  const state = { anchor: null as Anchor | null, anchorReceivedMs: 0 };
+  // The glasses follow whichever player is reading: lines clear the anchor, and a playing anchor clears the lines.
+  // A paused anchor does not, since the Safari player resends its saved one on every reconnect.
+  // Commands go only to the player the glasses are following, so a tap never also starts a second, paused player.
+  const state = {
+    anchor: null as Anchor | null,
+    anchorReceivedMs: 0,
+    lines: null as Lines | null,
+    followedPlayer: null as WebSocket | null,
+    isClearPending: false,
+  };
 
   const send = (socket: WebSocket, message: ServerMessage) => {
     if (socket.readyState !== WebSocket.OPEN) return;
@@ -38,17 +47,55 @@ export function createRelay(): Relay {
     });
   };
 
+  const clearLines = () => {
+    state.isClearPending = false;
+    if (!state.lines) return;
+    state.lines = null;
+    broadcast('glasses', { type: 'lines', lines: null });
+  };
+
+  const isFollowedPlayerGone = () => !state.followedPlayer || roles.get(state.followedPlayer) !== 'player';
+
+  // An idle reader tab says lines: null on every connect; only the followed reader, or one returning after the
+  // followed reader died, may clear what the glasses show.
+  // A null from another socket may be the followed reader itself, back on a new socket before the heartbeat has
+  // dropped its old one; it is held and applied when that old socket closes. The cost: with a second, idle reader
+  // tab open, a locked pause on the reading tab (which also drops off the heartbeat) clears the glasses.
+  const clearLinesFrom = (socket: WebSocket) => {
+    if (socket === state.followedPlayer || isFollowedPlayerGone()) return clearLines();
+    state.isClearPending = true;
+  };
+
   const handlers: MessageHandlers = {
     hello: (socket, message) => {
       roles.set(socket, message.role);
       send(socket, { type: 'anchor', anchor: state.anchor });
+      send(socket, { type: 'lines', lines: state.lines });
     },
-    anchor: (_socket, message) => {
+    anchor: (socket, message) => {
+      const takesOverFromLines = state.lines !== null && message.anchor.playing;
+      if (state.lines === null || takesOverFromLines) state.followedPlayer = socket;
       state.anchor = message.anchor;
       state.anchorReceivedMs = Date.now();
+      if (takesOverFromLines) clearLines();
       broadcast('glasses', { type: 'anchor', anchor: message.anchor });
     },
-    command: (_socket, message) => broadcast('player', { type: 'command', action: message.action, issuedMs: Date.now() }),
+    lines: (socket, message) => {
+      if (!message.lines) return clearLinesFrom(socket);
+      state.followedPlayer = socket;
+      state.isClearPending = false;
+      const hadAnchor = state.anchor !== null;
+      state.lines = message.lines;
+      state.anchor = null;
+      if (hadAnchor) broadcast('glasses', { type: 'anchor', anchor: null });
+      broadcast('glasses', { type: 'lines', lines: message.lines });
+    },
+    command: (_socket, message) => {
+      const command: ServerMessage = { type: 'command', action: message.action, issuedMs: Date.now() };
+      // A followed player that has gone (Safari reconnects on a new socket) falls back to every player.
+      if (state.followedPlayer && !isFollowedPlayerGone()) return send(state.followedPlayer, command);
+      broadcast('player', command);
+    },
   };
 
   // A player that vanished mid-play would leave the glasses scrolling forever. Keeping the line (paused) rather than
@@ -75,6 +122,7 @@ export function createRelay(): Relay {
     socket.on('close', () => {
       const wasPlayer = roles.get(socket) === 'player';
       roles.delete(socket);
+      if (socket === state.followedPlayer && state.isClearPending) clearLines();
       if (wasPlayer) freezeAnchorIfPlayerGone();
     });
     // ws closes the socket itself after a protocol error; without a listener the error would end the process.
