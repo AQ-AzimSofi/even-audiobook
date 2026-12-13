@@ -57,7 +57,8 @@ Turn on Developer Mode in the Even app (Even Hub tab). You need an MP3 of at lea
    Install it from the Beta channel in the Even app. The tunnel URL changes every time cloudflared
    starts, so keep it running for the whole session, and repeat this step if you restart it.
 
-3. On the iPhone, open `https://<random>.trycloudflare.com/player` in a Safari tab (not a Home Screen icon).
+3. On the iPhone, on the same Wi-Fi as the PC, open `http://<PC LAN IP>:8787/player` in a Safari tab (not a Home Screen icon).
+   The tunnel only carries `/api` routes, for the glasses app; it answers 403 to the player and the audio.
    Connect your AirPods. Open Locked Test on the glasses. Tap Start in Safari.
    The glasses should show `Line 1`, `Line 2`, ... every 5 s.
 
