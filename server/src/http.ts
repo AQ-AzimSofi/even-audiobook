@@ -1,5 +1,6 @@
 import fs from 'node:fs';
 import path from 'node:path';
+import { pipeline } from 'node:stream';
 import type http from 'node:http';
 
 const CONTENT_TYPES: Record<string, string> = {
@@ -40,6 +41,14 @@ function parseRange(header: string | undefined, sizeBytes: number): ByteRange | 
   return first <= last ? { first, last } : 'invalid';
 }
 
+// pipeline closes the file when the client goes away; Safari aborts a range request on every seek, so that case is not logged.
+function sendFileStream(source: fs.ReadStream, res: http.ServerResponse): void {
+  pipeline(source, res, (error) => {
+    if (!error || error.code === 'ERR_STREAM_PREMATURE_CLOSE') return;
+    console.error('file stream failed', error.message);
+  });
+}
+
 // Safari will not play or seek media served without byte ranges.
 export function streamFileWithRanges(req: http.IncomingMessage, res: http.ServerResponse, filePath: string): void {
   const sizeBytes = fs.statSync(filePath).size;
@@ -52,7 +61,7 @@ export function streamFileWithRanges(req: http.IncomingMessage, res: http.Server
   }
   if (range === 'none') {
     res.writeHead(200, { ...headers, 'Content-Length': sizeBytes });
-    fs.createReadStream(filePath).pipe(res);
+    sendFileStream(fs.createReadStream(filePath), res);
     return;
   }
   res.writeHead(206, {
@@ -60,7 +69,7 @@ export function streamFileWithRanges(req: http.IncomingMessage, res: http.Server
     'Content-Range': `bytes ${range.first}-${range.last}/${sizeBytes}`,
     'Content-Length': range.last - range.first + 1,
   });
-  fs.createReadStream(filePath, { start: range.first, end: range.last }).pipe(res);
+  sendFileStream(fs.createReadStream(filePath, { start: range.first, end: range.last }), res);
 }
 
 // Single-page app: unknown paths fall back to index.html; paths that escape the folder are refused.
@@ -72,5 +81,5 @@ export function serveStatic(res: http.ServerResponse, rootDir: string, pathname:
   const filePath = isFile ? requested : path.join(rootDir, 'index.html');
   if (!fs.existsSync(filePath)) return sendJson(res, 503, { error: 'Player not built yet: run npm run build -w web' });
   res.writeHead(200, { 'Content-Type': contentTypeFor(filePath), 'Cache-Control': 'no-cache' });
-  fs.createReadStream(filePath).pipe(res);
+  sendFileStream(fs.createReadStream(filePath), res);
 }
