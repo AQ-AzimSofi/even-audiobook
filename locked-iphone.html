@@ -1,0 +1,227 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Locked iPhone playback</title>
+<meta name="claude:search" content="An explainer on keeping an audiobook playing and smart-glasses subtitles moving while an iPhone is locked. It shows what stops on lock, compares four fixes as cards, and walks through a step-by-step sync scenario between a native player app and a glasses display app. Similar to a lyrics-sync or second-screen architecture note.">
+<link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@600;700&family=Inter:wght@400;600&family=Noto+Sans+JP:wght@400;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--bg:#10201b;--panel:#17302a;--deep:#0d1a16;--line:#2a4a41;--ink:#eef5f1;--mute:#9fb8ae;--lens:#9dffc4;--acc:#ff8a6b;--bad:#ff6b6b;--ok:#7fe0a6;--unk:#ffd166}
+:root[data-theme=light],:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:72px}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,"Noto Sans JP",system-ui,sans-serif;overflow-x:clip}
+.band{padding-block:clamp(28px,4vw,56px);padding-inline:max(5vw,16px)}
+.alt{background:var(--deep)}
+.wrap{max-width:1240px;margin:0 auto}
+h1,h2{font-family:"Inter Tight",Inter,sans-serif;line-height:1.05;margin:0 0 14px}
+h1{font-size:clamp(32px,5vw,48px)}h2{font-size:clamp(24px,3vw,34px)}
+h3{margin:0 0 6px;font-size:18px}
+p{margin:0 0 12px;max-width:70ch}
+.lead{font-size:18px}.mute{color:var(--mute)}small,.small{font-size:13px;color:var(--mute)}
+code{font-family:ui-monospace,Consolas,monospace;font-size:.92em;background:#0b1714;padding:1px 5px;border-radius:4px;overflow-wrap:anywhere}
+a{color:var(--lens)}
+nav.scroll{display:flex;gap:18px;overflow-x:auto;padding:10px max(5vw,16px);border-bottom:1px solid var(--line);font-size:14px}
+nav a{color:var(--mute);text-decoration:none;flex:none}
+button{font:inherit;min-height:44px;padding:0 16px;border-radius:10px;border:1px solid var(--line);background:var(--panel);color:var(--ink);cursor:pointer}
+button:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+button.primary{background:var(--acc);color:#20110b;border-color:var(--acc);font-weight:600}
+button:disabled{opacity:.4;cursor:default}
+.hero{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.2fr);gap:clamp(20px,4vw,48px);align-items:center}
+@media(max-width:860px){.hero{grid-template-columns:minmax(0,1fr)}}
+.matrix{background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:18px}
+.mrow{display:grid;grid-template-columns:minmax(0,1.3fr) repeat(2,minmax(0,1fr));gap:8px;align-items:center;padding:10px 0;border-bottom:1px solid var(--line);font-size:15px}
+.mrow:last-child{border:0}
+.mrow.head{font-size:13px;color:var(--mute);padding-top:0}
+.pill{display:inline-block;padding:3px 10px;border-radius:99px;font-size:13px;font-weight:600;text-align:center}
+.g{background:#1f4a39;color:var(--ok)}.r{background:#4a1f1f;color:#ffb3b3}.y{background:#4a3f1a;color:var(--unk)}
+.four{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:16px}
+@media(max-width:1000px){.four{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:600px){.four{grid-template-columns:minmax(0,1fr)}}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:18px}
+.card.pick{border-color:var(--acc);box-shadow:0 0 0 1px var(--acc)}
+.tag{display:inline-block;font-size:13px;padding:2px 10px;border-radius:99px;margin-bottom:8px;font-weight:600}
+.t-acc{background:var(--acc);color:#20110b}
+dl.rows{display:grid;grid-template-columns:5.5em minmax(0,1fr);gap:6px 10px;margin:10px 0 0;font-size:14.5px}
+dl.rows dt{color:var(--mute)}dl.rows dd{margin:0}
+.diag{overflow-x:auto;background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:14px}
+svg{max-width:100%;height:auto;display:block}
+svg .box{fill:#0f221d;stroke:var(--line);stroke-width:1.5;transition:stroke .2s}
+svg .on{stroke:var(--lens);stroke-width:2.5}
+svg .msg{stroke:var(--line);stroke-width:2;fill:none;transition:stroke .2s}
+svg .msg.on{stroke:var(--acc);stroke-width:3}
+svg text{fill:var(--ink);font:13px Inter,sans-serif}
+svg text.s{fill:var(--mute);font-size:12px}
+.stepper{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:18px;margin-top:16px}
+@media(max-width:860px){.stepper{grid-template-columns:minmax(0,1fr)}}
+.cap{background:#0b1714;border:1px solid var(--line);border-radius:12px;padding:16px;min-height:150px}
+.cap b{display:block;font-size:17px;margin-bottom:6px}
+.ctrl{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.lensmini{background:#050a08;border:5px solid #2d3b37;border-radius:12px;padding:14px;color:var(--lens);font-family:"Noto Sans JP",sans-serif;font-weight:700;min-height:70px;display:grid;align-content:center}
+.lensmini span{font:12px ui-monospace,monospace;opacity:.5;font-weight:400}
+ol.tests{list-style:none;padding:0;margin:0;display:grid;gap:10px}
+ol.tests li{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:14px;display:grid;grid-template-columns:auto minmax(0,1fr);gap:4px 14px}
+ol.tests .n{grid-row:span 2;font:700 22px "Inter Tight",sans-serif;color:var(--unk)}
+.ctl{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px}
+.ctl div{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:12px}
+.ctl b{display:block;font-size:15px}.ctl span{font-size:14px;color:var(--mute)}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<nav class="scroll" aria-label="Sections"><a href="#what">What stops</a><a href="#fixes">Four fixes</a><a href="#hybrid">How the hybrid syncs</a><a href="#controls">Controls</a><a href="#tests">Test first</a><a href="#sources">Sources</a></nav>
+
+<section class="band" id="what">
+ <div class="wrap hero">
+  <div>
+   <h1>When the iPhone locks, the text keeps moving but the audio stops</h1>
+   <p class="lead">If the Even Hub app is installed as a <b>Beta build</b>, Even says it survives a locked phone, so its timers and line updates keep running. Audio played inside that app is the part that fails. On iOS, the playback position freezes within seconds of locking, and Even has no fix yet.</p>
+   <p class="mute">So the fix is to move <b>only the audio</b> into something iOS lets play in the background, and keep the Even Hub app as the display. The two need a small shared signal so they stay in sync.</p>
+  </div>
+  <div class="matrix" role="table" aria-label="What keeps running when the iPhone is locked">
+   <div class="mrow head" role="row"><span>Locked iPhone, Even Hub app</span><span>Text to glasses</span><span>Audio in the app</span></div>
+   <div class="mrow" role="row"><span>QR dev load (Local Testing)</span><span class="pill r">dies</span><span class="pill r">dies</span></div>
+   <div class="mrow" role="row"><span>Private build (.ehpk)</span><span class="pill y">brief, fails 5-min lock</span><span class="pill r">stops</span></div>
+   <div class="mrow" role="row"><span>Beta build (Beta Testing)</span><span class="pill g">keeps running</span><span class="pill r">freezes at ~0.3 s</span></div>
+   <div class="mrow" role="row"><span>Android phone</span><span class="pill g">works</span><span class="pill g">reported working</span></div>
+   <p class="small" style="margin:10px 0 0">Text rows: Even's App Submission and Private Testing docs. Audio rows: GitHub issue everything-evenhub #26 (iOS reports on SDK 0.0.13 and 0.0.16, Aug to Oct 2026; one Android report). Even hasn't replied to the issue.</p>
+  </div>
+ </div>
+</section>
+
+<section class="band alt" id="fixes">
+ <div class="wrap">
+  <h2>Four ways around it; build the hybrid if you need the phone locked</h2>
+  <div class="four">
+   <div class="card">
+    <span class="tag pill y">1. Keep the screen on</span>
+    <h3>No code. Works today</h3>
+    <dl class="rows"><dt>How</dt><dd>Set Auto-Lock to Never, lower the brightness, and keep the Even app in front.</dd><dt>Cost</dt><dd>Phone battery, and the phone can't sit in your pocket screen-off.</dd><dt>Use</dt><dd>To build and test the plan A app now.</dd></dl>
+   </div>
+   <div class="card pick">
+    <span class="tag t-acc">2. Hybrid (recommended)</span>
+    <h3>Small native player app plus the Even Hub display app</h3>
+    <dl class="rows"><dt>How</dt><dd>An iOS app with background audio plays the file. The Even Hub Beta app shows the lines. They share a tiny "anchor" message.</dd><dt>Cost</dt><dd>A small Swift app (AVPlayer, background audio, one network call) and a small relay.</dd><dt>Official</dt><dd>Yes. The glasses stay on Even's connection.</dd></dl>
+   </div>
+   <div class="card">
+    <span class="tag pill r">3. Native app with direct Bluetooth</span>
+    <h3>Replace the Even app's role completely</h3>
+    <dl class="rows"><dt>How</dt><dd>A Swift app plays the audio and speaks the G2 protocol, as reverse-engineered by i-soxi and g2-kit.</dd><dt>Cost</dt><dd>Large. Nobody has published an iOS implementation, and the docs don't say whether it can share the glasses with the Even app.</dd><dt>Risk</dt><dd>Firmware updates can break it.</dd></dl>
+   </div>
+   <div class="card">
+    <span class="tag pill y">4. Wait, or use Android</span>
+    <h3>Plan A as is</h3>
+    <dl class="rows"><dt>How</dt><dd>One developer reports that WebView audio works locked on Android. On iOS, wait for Even to add a native audio API (issue #26).</dd><dt>Cost</dt><dd>Zero code. There's no date for an iOS fix.</dd></dl>
+   </div>
+  </div>
+ </div>
+</section>
+
+<section class="band" id="hybrid">
+ <div class="wrap">
+  <h2>How the hybrid stays in sync: send an anchor, not a stream</h2>
+  <p class="mute">Both apps run on the same iPhone, so they read the same system clock. The player sends one message only when something changes (play, pause, seek). The message says <code>{playing, position_secs, at_ms, rate}</code>. Between messages, the display app works out the position itself: <code>position_secs + (Date.now() - at_ms) / 1000 × rate</code>. Its timers keep running while locked (Beta build), so the text keeps moving without any traffic.</p>
+  <div class="diag">
+   <svg viewBox="0 0 760 250" role="img" aria-label="Native player sends anchor messages through a relay to the Even Hub app, which pushes lines to the glasses; glasses taps go back the other way">
+    <defs><marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="#9fb8ae"/></marker></defs>
+    <rect id="nAir" class="box" x="10" y="20" width="140" height="60" rx="10"/>
+    <rect id="nNat" class="box" x="10" y="140" width="160" height="80" rx="10"/>
+    <rect id="nRel" class="box" x="290" y="150" width="150" height="60" rx="10"/>
+    <rect id="nHub" class="box" x="550" y="140" width="190" height="80" rx="10"/>
+    <rect id="nGl" class="box" x="590" y="20" width="150" height="60" rx="10"/>
+    <path id="mAudio" class="msg" d="M80 138 V84" marker-end="url(#a)"/>
+    <path id="mUp" class="msg" d="M172 170 H286" marker-end="url(#a)"/>
+    <path id="mDown" class="msg" d="M442 170 H546" marker-end="url(#a)"/>
+    <path id="mBackA" class="msg" d="M546 200 H444" marker-end="url(#a)"/>
+    <path id="mBackB" class="msg" d="M288 200 H174" marker-end="url(#a)"/>
+    <path id="mLine" class="msg" d="M665 138 V84" marker-end="url(#a)"/>
+    <text x="80" y="47" text-anchor="middle">AirPods</text><text class="s" x="80" y="66" text-anchor="middle">hear audio</text>
+    <text x="90" y="170" text-anchor="middle">Native player</text><text class="s" x="90" y="189" text-anchor="middle">AVPlayer, background</text><text class="s" x="90" y="206" text-anchor="middle">audio, keeps running</text>
+    <text x="365" y="177" text-anchor="middle">Relay</text><text class="s" x="365" y="196" text-anchor="middle">HTTPS, your AWS</text>
+    <text x="645" y="170" text-anchor="middle">Even Hub app (Beta)</text><text class="s" x="645" y="189" text-anchor="middle">clock math + cues</text><text class="s" x="645" y="206" text-anchor="middle">timers run when locked</text>
+    <text x="665" y="47" text-anchor="middle">G2 glasses</text><text class="s" x="665" y="66" text-anchor="middle">show the line</text>
+    <text class="s" x="230" y="160" text-anchor="middle">anchor</text><text class="s" x="495" y="160" text-anchor="middle">poll</text>
+    <text class="s" x="495" y="232" text-anchor="middle">command</text><text class="s" x="230" y="232" text-anchor="middle">poll</text>
+    <text class="s" x="96" y="112">audio</text><text class="s" x="672" y="112">textContainerUpgrade</text>
+   </svg>
+  </div>
+  <div class="stepper">
+   <div>
+    <div class="cap" id="cap" aria-live="polite"></div>
+    <div class="ctrl" style="margin-top:12px">
+     <button id="prev">Previous</button><button class="primary" id="next">Next</button><span class="small" id="count"></span>
+    </div>
+   </div>
+   <div>
+    <div class="lensmini" id="lens"></div>
+    <p class="small" style="margin-top:8px">What the glasses show at this step. Sample line and times.</p>
+   </div>
+  </div>
+ </div>
+</section>
+
+<section class="band alt" id="controls">
+ <div class="wrap">
+  <h2>Going back a line is a swipe</h2>
+  <p class="mute">Swipe up and down move between lines, so tap, double tap and long press stay free for other actions. In the hybrid, the AirPods controls work too, because the native player receives them.</p>
+  <div class="ctl">
+   <div><b>Swipe up</b><span>back one line</span></div>
+   <div><b>Swipe down</b><span>forward one line</span></div>
+   <div><b>Tap</b><span>play / pause</span></div>
+   <div><b>Double tap</b><span>replay current line</span></div>
+   <div><b>Long press</b><span>show rephrased line</span></div>
+   <div><b>AirPods previous / next track</b><span>back / forward one line (hybrid only)</span></div>
+  </div>
+ </div>
+</section>
+
+<section class="band" id="tests">
+ <div class="wrap">
+  <h2>Prove the hybrid in three tests before writing the full app</h2>
+  <ol class="tests">
+   <li><span class="n">1</span><b>A Beta build keeps a <code>setInterval</code> and <code>fetch</code> running for 10 minutes while the phone is locked.</b><span class="small">Even's review checklist says Beta builds survive a locked phone. Only your own measurement shows whether 500 ms polling survives too. A QR load always dies, so it can't answer this.</span></li>
+   <li><span class="n">2</span><b>The native player keeps playing and posting anchors while locked.</b><span class="small">This is standard iOS: set the "Audio" background mode in Xcode and use the <code>.playback</code> audio session category. For a personal install, Xcode with a free Apple ID works but needs re-signing every 7 days. A $99 developer account allows TestFlight.</span></li>
+   <li><span class="n">3</span><b>Drift and latency over 30 minutes.</b><span class="small">Anchors share the phone's clock, so drift should be close to zero. AirPods add a fixed delay of roughly 0.1 to 0.3 s. The player can include <code>AVAudioSession.outputLatency</code> in the anchor to cancel it. A glasses tap takes up to one poll interval to pause the audio.</span></li>
+  </ol>
+ </div>
+</section>
+
+<footer class="band alt" id="sources">
+ <div class="wrap">
+  <h2>Sources</h2>
+  <p class="small"><a href="https://github.com/even-realities/everything-evenhub/issues/26">everything-evenhub issue #26</a> (iOS locked-audio reports, Android report), <a href="https://hub.evenrealities.com/docs/ship/app-submission">App Submission and QA guidelines</a> ("Beta build ... survives a locked phone"; QR "dies when the WebView backgrounds"), <a href="https://hub.evenrealities.com/docs/test/private-testing">Private Testing</a> ("don't pass the 5-minute lock test"), <a href="https://hub.evenrealities.com/docs/build/background-lifecycle">Background and Lifecycle</a>, <a href="https://github.com/i-soxi/even-g2-protocol">i-soxi/even-g2-protocol</a>, <a href="https://github.com/Commute773/g2-kit">g2-kit</a>, <a href="https://capgo.app/blog/how-to-play-audio-in-the-background-in-capacitor/">background audio and UIBackgroundModes</a>, <a href="https://developer.apple.com/forums/thread/713084">Apple forum on WKWebView background audio</a>.</p>
+ </div>
+</footer>
+
+<script>
+{
+const steps=[
+ {t:'You press play on the phone',d:'The native player starts at 12.40 s and sends an anchor: <code>{playing:true, position_secs:12.40, at_ms:now}</code>. The display app picks it up on its next poll.',on:['nNat','nAir','mAudio','mUp','nRel'],lens:'どこで生れたかとんと見当がつかぬ。',pos:'12.4 s'},
+ {t:'You lock the phone',d:'The native player keeps playing, because iOS allows that for background audio apps. The Beta display app keeps its timer. No messages are sent. Every 250 ms the display app computes the position from the anchor and the clock.',on:['nNat','nAir','mAudio','nHub'],lens:'どこで生れたかとんと見当がつかぬ。',pos:'13.0 s (computed)'},
+ {t:'The line changes',d:'The computed position passes 13.40 s, the start of the next cue. The display app sends one <code>textContainerUpgrade</code>. This used no network traffic at all.',on:['nHub','mLine','nGl'],lens:'何でも薄暗いじめじめした所でニャーニャー泣いていた事だけは記憶している。',pos:'13.4 s (computed)'},
+ {t:'You swipe up on the glasses to go back',d:'The display app posts the command <code>seek to cues[i-1].start = 7.60</code>. The native player picks it up on its next poll, seeks, and sends a new anchor. The display app also shows the previous line straight away, so the glasses don\'t wait for the round trip.',on:['nGl','nHub','mBackA','nRel','mBackB','nNat'],lens:'どこで生れたかとんと見当がつかぬ。',pos:'7.6 s'},
+ {t:'You pause with the AirPods',d:'The native player receives the AirPods pause and sends <code>{playing:false, position_secs:8.90}</code>. The display app stops advancing and keeps the current line. Anything that changes playback produces a fresh anchor, so the two apps never drift apart.',on:['nAir','nNat','mUp','nRel','mDown','nHub'],lens:'どこで生れたかとんと見当がつかぬ。',pos:'8.9 s, paused'}
+];
+const ids=['nAir','nNat','nRel','nHub','nGl','mAudio','mUp','mDown','mBackA','mBackB','mLine'];
+const cap=document.getElementById('cap'),lens=document.getElementById('lens'),count=document.getElementById('count');
+const prev=document.getElementById('prev'),next=document.getElementById('next');
+const st={i:0};
+function show(i){
+  const s=steps[i];
+  ids.forEach(id=>document.getElementById(id).classList.toggle('on',s.on.includes(id)));
+  cap.innerHTML=`<b>${s.t}</b>${s.d}`;
+  lens.innerHTML='';
+  const line=document.createElement('div');line.textContent=s.lens;
+  const meta=document.createElement('span');meta.textContent=`audio position ${s.pos}`;
+  lens.append(line,meta);
+  count.textContent=`Step ${i+1} of ${steps.length}`;
+  prev.disabled=i===0;next.disabled=i===steps.length-1;
+}
+prev.addEventListener('click',()=>{st.i=Math.max(0,st.i-1);show(st.i)});
+next.addEventListener('click',()=>{st.i=Math.min(steps.length-1,st.i+1);show(st.i)});
+show(0);
+}
+</script>
+</body>
+</html>
