@@ -9,6 +9,7 @@ const RELAY_TOKEN: string = import.meta.env.VITE_RELAY_TOKEN ?? '';
 const TICK_MS = 250;
 // A swipe moves the text at once; the player's anchor replaces this guess as soon as it arrives.
 const OPTIMISTIC_HOLD_MS = 3_000;
+const CUE_RETRY_MS = 5_000;
 
 const ACTION_BY_EVENT = new Map<OsEventTypeList, PlayerAction>([
   [OsEventTypeList.CLICK_EVENT, 'toggle'],
@@ -19,47 +20,71 @@ const ACTION_BY_EVENT = new Map<OsEventTypeList, PlayerAction>([
 
 const state = {
   anchor: null as Anchor | null,
-  cues: [] as Cue[],
-  cuesBookId: '',
+  loaded: { bookId: '', cues: [] as Cue[] },
+  requestingBookId: '',
+  failure: null as { bookId: string; retryAtMs: number } | null,
   override: null as { index: number; untilMs: number } | null,
   isRelayOpen: false,
 };
 
 const withToken = (urlPath: string) => `${urlPath}?token=${encodeURIComponent(RELAY_TOKEN)}`;
 
-async function loadCues(bookId: string): Promise<void> {
-  if (state.cuesBookId === bookId) return;
-  state.cuesBookId = bookId;
+async function fetchCues(bookId: string): Promise<void> {
+  state.requestingBookId = bookId;
   try {
     const response = await fetch(withToken(`${RELAY_ORIGIN}/api/books/${encodeURIComponent(bookId)}/timings`));
     if (!response.ok) throw new Error(`timings answered ${response.status}`);
-    state.cues = (await response.json()) as Cue[];
+    const cues = (await response.json()) as Cue[];
+    if (state.anchor?.bookId !== bookId) return;
+    state.loaded = { bookId, cues };
+    state.failure = null;
   } catch (error) {
-    state.cuesBookId = '';
     console.error(error);
+    state.failure = { bookId, retryAtMs: Date.now() + CUE_RETRY_MS };
+  } finally {
+    if (state.requestingBookId === bookId) state.requestingBookId = '';
   }
 }
 
-function displayedCueIndex(nowMs: number): number {
+// Runs on every tick, so a failed or superseded load is retried without waiting for the player's next anchor.
+function requestCuesIfNeeded(): void {
+  const bookId = state.anchor?.bookId;
+  if (!bookId || state.loaded.bookId === bookId || state.requestingBookId === bookId) return;
+  const isWaitingToRetry = state.failure?.bookId === bookId && Date.now() < state.failure.retryAtMs;
+  if (isWaitingToRetry) return;
+  void fetchCues(bookId);
+}
+
+// Text from another book never shows under this anchor, even while its own text is still loading.
+function cuesForAnchor(): readonly Cue[] {
+  return state.loaded.bookId === state.anchor?.bookId ? state.loaded.cues : [];
+}
+
+function displayedCueIndex(cues: readonly Cue[], nowMs: number): number {
   if (state.override && nowMs < state.override.untilMs) return state.override.index;
   if (!state.anchor) return -1;
-  return findCueIndex(state.cues, computePositionSecs(state.anchor, nowMs));
+  return findCueIndex(cues, computePositionSecs(state.anchor, nowMs));
 }
 
 function render(bridge: EvenAppBridge): Promise<void> {
   if (!state.anchor) {
     return showScreen(bridge, screenForMessage(state.isRelayOpen ? 'Play a book in the Safari player.' : 'Connecting to the player...'));
   }
-  if (state.cues.length === 0) return showScreen(bridge, screenForMessage('Loading the book text...'));
-  return showScreen(bridge, screenForCue(state.cues, displayedCueIndex(Date.now())));
+  const cues = cuesForAnchor();
+  if (cues.length === 0) return showScreen(bridge, screenForMessage('Loading the book text...'));
+  return showScreen(bridge, screenForCue(cues, displayedCueIndex(cues, Date.now())));
+}
+
+function refresh(bridge: EvenAppBridge): void {
+  requestCuesIfNeeded();
+  void render(bridge);
 }
 
 function onRelayMessage(bridge: EvenAppBridge, message: ServerMessage): void {
   if (message.type !== 'anchor') return;
   state.anchor = message.anchor;
   state.override = null;
-  if (message.anchor) void loadCues(message.anchor.bookId).then(() => render(bridge));
-  void render(bridge);
+  refresh(bridge);
 }
 
 // CLICK_EVENT is 0, and the host can omit a zero-valued field, so an event without eventType is a click.
@@ -74,9 +99,10 @@ function onGlassesInput(bridge: EvenAppBridge, relay: RelayConnection, event: Ev
   const action = eventType === undefined ? undefined : ACTION_BY_EVENT.get(eventType);
   if (!action) return;
   relay.send({ type: 'command', action });
-  if (action === 'toggle' || state.cues.length === 0) return;
+  const cues = cuesForAnchor();
+  if (action === 'toggle' || cues.length === 0) return;
   const nowMs = Date.now();
-  state.override = { index: resolveLineTarget(state.cues, displayedCueIndex(nowMs), action), untilMs: nowMs + OPTIMISTIC_HOLD_MS };
+  state.override = { index: resolveLineTarget(cues, displayedCueIndex(cues, nowMs), action), untilMs: nowMs + OPTIMISTIC_HOLD_MS };
   void render(bridge);
 }
 
@@ -97,7 +123,7 @@ async function main(): Promise<void> {
     },
   });
   bridge.onEvenHubEvent((event) => onGlassesInput(bridge, relay, event));
-  setInterval(() => void render(bridge), TICK_MS);
+  setInterval(() => refresh(bridge), TICK_MS);
 }
 
 main().catch((error: unknown) => console.error('glasses app stopped', error));
