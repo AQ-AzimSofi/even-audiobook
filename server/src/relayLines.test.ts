@@ -170,3 +170,36 @@ test('relay_readerReconnectingWithItsLines_isFollowedAgain', async (t) => {
   assert.equal(reader.received.at(-1)?.type, 'command');
   assert.equal(safari.received.some((message) => message.type === 'command'), false);
 });
+
+test('relay_linesNullFromAnIdleReader_keepsTheFollowedReadersLines', async (t) => {
+  const relay = await startRelay();
+  t.after(relay.close);
+  const glasses = await connect(relay.url, 'glasses');
+  const reading = await connect(relay.url, 'player');
+  const idle = await connect(relay.url, 'player');
+  t.after(() => [glasses, reading, idle].forEach(({ socket }) => socket.close()));
+
+  reading.send({ type: 'lines', lines: LINES });
+  await settle();
+  idle.send({ type: 'lines', lines: null });
+  await settle();
+
+  assert.deepEqual(glasses.received.at(-1), { type: 'lines', lines: LINES });
+});
+
+test('relay_linesNullAfterTheFollowedReaderDied_clearsTheLines', async (t) => {
+  const relay = await startRelay();
+  t.after(relay.close);
+  const glasses = await connect(relay.url, 'glasses');
+  const died = await connect(relay.url, 'player');
+  died.send({ type: 'lines', lines: LINES });
+  await settle();
+  died.socket.close();
+  const returning = await connect(relay.url, 'player');
+  t.after(() => [glasses, returning].forEach(({ socket }) => socket.close()));
+
+  returning.send({ type: 'lines', lines: null });
+  await settle();
+
+  assert.deepEqual(glasses.received.at(-1), { type: 'lines', lines: null });
+});
