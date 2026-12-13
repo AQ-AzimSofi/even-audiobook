@@ -8,7 +8,7 @@ import { renderBooks, renderLibraryError, renderLines, renderPlaying, renderProg
 const SAVE_INTERVAL_MS = 5_000;
 const RELAY_URL = `${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/ws`;
 
-const session = { book: null as Book | null, shownIndex: -1, lastSavedMs: 0 };
+const session = { book: null as Book | null, requestedBookId: '', shownIndex: -1, lastSavedMs: 0 };
 
 async function fetchJson<T>(urlPath: string): Promise<T> {
   const response = await fetch(urlPath);
@@ -41,7 +41,10 @@ function saveProgress(): void {
 }
 
 async function openBook(book: Book): Promise<void> {
+  session.requestedBookId = book.id;
   const cues = await fetchJson<Cue[]>(`/api/books/${encodeURIComponent(book.id)}/timings`);
+  // A later tap wins even if this book's timings arrive after it.
+  if (session.requestedBookId !== book.id) return;
   session.book = book;
   session.shownIndex = -1;
   ui.title.textContent = book.title;
