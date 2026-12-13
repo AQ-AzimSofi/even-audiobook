@@ -111,6 +111,12 @@ const routes = {
   },
 };
 
+// The tunnel exists only for the Even Hub app, so the audio and pages stay reachable on the home network only.
+function isBlockedTunnelRequest(req, pathname) {
+  const isFromTunnel = Boolean(req.headers['cf-connecting-ip']);
+  return isFromTunnel && !pathname.startsWith('/api/');
+}
+
 const server = http.createServer(async (req, res) => {
   if (req.method === 'OPTIONS') {
     res.writeHead(204, CORS_HEADERS);
@@ -118,6 +124,7 @@ const server = http.createServer(async (req, res) => {
     return;
   }
   const pathname = new URL(req.url, 'http://localhost').pathname;
+  if (isBlockedTunnelRequest(req, pathname)) return sendJson(res, 403, { error: 'only /api is served through the tunnel' });
   const handle = routes[`${req.method} ${pathname}`];
   if (!handle) return sendJson(res, 404, { error: 'not found' });
   try {
