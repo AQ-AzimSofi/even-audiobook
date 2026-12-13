@@ -2,11 +2,21 @@
   "name": "even-audiobook",
   "private": true,
   "type": "module",
-  "engines": { "node": ">=24" },
-  "workspaces": ["shared", "server", "web", "glasses"],
+  "engines": {
+    "node": ">=24"
+  },
+  "workspaces": [
+    "shared",
+    "server",
+    "web",
+    "glasses"
+  ],
   "scripts": {
     "test": "node --test \"shared/src/**/*.test.ts\" \"server/src/**/*.test.ts\"",
-    "typecheck": "tsc -p shared && tsc -p server && tsc -p web"
+    "typecheck": "tsc -p shared && tsc -p server && tsc -p web && tsc -p glasses",
+    "build": "npm run build -w web",
+    "start": "npm start -w server",
+    "pack": "node --env-file-if-exists=.env glasses/scripts/pack.mjs"
   },
   "devDependencies": {
     "@types/node": "24.19.5",
