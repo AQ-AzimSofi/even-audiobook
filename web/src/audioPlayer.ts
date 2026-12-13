@@ -12,6 +12,11 @@ export type AudioPlayer = {
 // 'playing' and 'waiting' mark when sound actually starts and stalls, so the glasses stop extrapolating while it buffers.
 const ANCHOR_EVENTS = ['play', 'playing', 'waiting', 'pause', 'seeked', 'ratechange'];
 
+// iOS rejects play() without a recent user gesture; the glasses then simply see no change.
+export function startPlayback(audio: HTMLAudioElement): void {
+  audio.play().catch((error: unknown) => console.warn('play() was refused', error));
+}
+
 export function audioUrl(book: Book): string {
   return `/api/books/${encodeURIComponent(book.id)}/audio`;
 }
@@ -33,7 +38,10 @@ export function createAudioPlayer(audio: HTMLAudioElement, onAnchorChange: (anch
   };
 
   const actions: Record<PlayerAction, () => void> = {
-    toggle: () => (audio.paused ? void audio.play() : audio.pause()),
+    toggle: () => {
+      if (audio.paused) return startPlayback(audio);
+      audio.pause();
+    },
     previousLine: () => moveByLine('previousLine'),
     nextLine: () => moveByLine('nextLine'),
     replayLine: () => moveByLine('replayLine'),
@@ -51,7 +59,10 @@ export function createAudioPlayer(audio: HTMLAudioElement, onAnchorChange: (anch
       audio.src = audioUrl(book);
       audio.addEventListener('loadedmetadata', () => { audio.currentTime = startSecs; }, { once: true });
     },
-    run: (action) => actions[action](),
+    run: (action) => {
+      if (!session.book) return;
+      actions[action]();
+    },
     anchor,
     currentCueIndex,
     cues: () => session.cues,

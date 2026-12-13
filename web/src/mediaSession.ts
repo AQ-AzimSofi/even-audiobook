@@ -1,4 +1,5 @@
 import type { PlayerAction } from '@even-audiobook/shared';
+import { startPlayback } from './audioPlayer.ts';
 
 const MEDIA_ACTIONS: [MediaSessionAction, PlayerAction | 'play' | 'pause'][] = [
   ['play', 'play'],
@@ -16,7 +17,7 @@ export function bindMediaSession(audio: HTMLAudioElement, getTitle: () => string
     session.metadata = new MediaMetadata({ title: getTitle(), artist: 'even-audiobook' });
     MEDIA_ACTIONS.forEach(([mediaAction, action]) => {
       session.setActionHandler(mediaAction, () => {
-        if (action === 'play') return void audio.play();
+        if (action === 'play') return startPlayback(audio);
         if (action === 'pause') return audio.pause();
         run(action);
       });
