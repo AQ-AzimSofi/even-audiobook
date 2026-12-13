@@ -15,7 +15,7 @@ type RelayOptions = {
 
 const FIRST_RETRY_MS = 1_000;
 const MAX_RETRY_MS = 10_000;
-export const KEEPALIVE_MS = 15_000;
+const KEEPALIVE_MS = 15_000;
 
 // Reconnects forever with backoff; callers resend their state when the status becomes 'open'.
 export function connectRelay({ url, role, onMessage, onStatus }: RelayOptions): RelayConnection {
