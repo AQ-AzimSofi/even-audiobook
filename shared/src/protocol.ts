@@ -19,6 +19,8 @@ export type PlayerAction = 'toggle' | LineAction;
 
 export type ClientRole = 'player' | 'glasses';
 
+// A player sends its current state (an anchor, or lines while reading) right after every hello,
+// including reconnects: the relay sends glasses commands to the player that spoke last, not to one that only said hello.
 export type ClientMessage =
   | { type: 'hello'; role: ClientRole }
   | { type: 'anchor'; anchor: Anchor }
