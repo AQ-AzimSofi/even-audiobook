@@ -17,6 +17,7 @@ type SlotName = keyof typeof SLOTS;
 type Screen = Record<SlotName, string>;
 
 const shown: Screen = { previous: '', current: '', next: '' };
+const inFlight = new Set<SlotName>();
 
 function truncate(text: string, maxChars: number): string {
   const characters = Array.from(text);
@@ -46,12 +47,23 @@ export async function createDisplay(bridge: EvenAppBridge): Promise<void> {
   await bridge.createStartUpPageContainer(new CreateStartUpPageContainer({ containerTotalNum: textObject.length, textObject }));
 }
 
+async function sendSlot(bridge: EvenAppBridge, name: SlotName, text: string): Promise<void> {
+  const { containerID, containerName } = SLOTS[name];
+  inFlight.add(name);
+  try {
+    const isApplied = await bridge.textContainerUpgrade(new TextContainerUpgrade({ containerID, containerName, content: text || ' ' }));
+    if (isApplied) shown[name] = text;
+  } catch (error) {
+    console.error('textContainerUpgrade failed', error);
+  } finally {
+    inFlight.delete(name);
+  }
+}
+
 // Only slots whose text changed are sent, so a line change costs at most three small Bluetooth messages.
+// A slot is marked shown only once the glasses accept it, and is not resent while a send is pending,
+// so a failed send is retried by the next tick instead of being lost.
 export async function showScreen(bridge: EvenAppBridge, screen: Screen): Promise<void> {
-  const changed = (Object.keys(SLOTS) as SlotName[]).filter((name) => shown[name] !== screen[name]);
-  await Promise.all(changed.map((name) => {
-    shown[name] = screen[name];
-    const { containerID, containerName } = SLOTS[name];
-    return bridge.textContainerUpgrade(new TextContainerUpgrade({ containerID, containerName, content: screen[name] || ' ' }));
-  }));
+  const changed = (Object.keys(SLOTS) as SlotName[]).filter((name) => !inFlight.has(name) && shown[name] !== screen[name]);
+  await Promise.all(changed.map((name) => sendSlot(bridge, name, screen[name])));
 }
