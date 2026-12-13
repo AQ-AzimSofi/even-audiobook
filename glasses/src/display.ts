@@ -6,6 +6,8 @@ import type { Cue } from '@even-audiobook/shared';
 const NEIGHBOUR_MAX_CHARS = 30;
 const DIM = 1;
 const BRIGHT = 4;
+// The SDK has no timeout of its own; a reply lost during a Bluetooth reconnect would otherwise block the slot for good.
+const SEND_TIMEOUT_MS = 2_000;
 
 const SLOTS = {
   previous: { containerID: 1, containerName: 'previous', yPosition: 4, height: 48, textColor: DIM },
@@ -52,7 +54,9 @@ async function sendSlot(bridge: EvenAppBridge, name: SlotName, text: string): Pr
   const { containerID, containerName } = SLOTS[name];
   inFlight.add(name);
   try {
-    const isApplied = await bridge.textContainerUpgrade(new TextContainerUpgrade({ containerID, containerName, content: text || ' ' }));
+    const timedOut = new Promise<boolean>((resolve) => setTimeout(() => resolve(false), SEND_TIMEOUT_MS));
+    const upgrade = bridge.textContainerUpgrade(new TextContainerUpgrade({ containerID, containerName, content: text || ' ' }));
+    const isApplied = await Promise.race([upgrade, timedOut]);
     if (isApplied) shown[name] = text;
   } catch (error) {
     console.error('textContainerUpgrade failed', error);
