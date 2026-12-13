@@ -26,19 +26,18 @@ in sync with audio playing from the iPhone through AirPods.
   small relay, sent on play/pause/seek. The display computes
   `position_secs + (Date.now() - at_ms) / 1000 * rate`.
   The lock tests (`spike/locked-tests/RESULTS.md`) passed: audio keeps playing, AirPods presses reach
-  the server within 0.04 s, and glasses taps and swipes control the audio while locked (with about
-  1 to 2 s of lag).
+  the server within 0.04 s, and glasses taps and swipes control the audio while locked (about 1 s of
+  lag on average, up to 2 s).
 - Fallback if Safari ever stops working: a native iOS player (AVPlayer, background audio mode) with the
   same relay.
 
-## Next steps (on the Mac)
-1. Spike plan A: Vite + `@evenrealities/even_hub_sdk`, play `<audio>`, push lines;
-   load with `evenhub qr --url http://<lan-ip>:5173`.
-2. Run `spike/locked-tests` (README there) on the iPhone. Then the native hybrid tests if needed: (1) Beta build keeps setInterval + fetch alive 10 min locked,
-   (2) native player keeps playing and posting anchors while locked,
-   (3) drift/latency over 30 min (subtract AVAudioSession.outputLatency).
-3. Native app install: Xcode + free Apple ID (7-day re-sign, Developer Mode on the iPhone),
-   or $99/yr account for 1-year installs and TestFlight.
+## Status
+- Built: the Safari player, the relay server and the Even Hub glasses app (PRs #3 to #6), running on a PC
+  reached through Tailscale. The glasses package is built locally with `npm run pack`.
+- Lag measured in the lock tests: server to Safari about 1 s on average (0.1 to 2 s, slowest when
+  resuming from a pause), plus up to 0.5 s for the glasses text.
+- Next: link yomi-sapo's reader to the glasses, so recorded and TTS books both show on the lens.
+- Native player work is only needed if Safari stops playing while locked.
 
 ## Resuming on another machine
 Start a new Claude Code session in this folder and say "read HANDOFF.md".
