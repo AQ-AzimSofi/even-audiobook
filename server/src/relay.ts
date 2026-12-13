@@ -52,6 +52,15 @@ export function createRelay(): Relay {
     broadcast('glasses', { type: 'lines', lines: null });
   };
 
+  const isFollowedPlayerGone = () => !state.followedPlayer || roles.get(state.followedPlayer) !== 'player';
+
+  // An idle reader tab says lines: null on every connect; only the followed reader, or one returning after the
+  // followed reader died, may clear what the glasses show.
+  const clearLinesFrom = (socket: WebSocket) => {
+    if (socket !== state.followedPlayer && !isFollowedPlayerGone()) return;
+    clearLines();
+  };
+
   const handlers: MessageHandlers = {
     hello: (socket, message) => {
       roles.set(socket, message.role);
@@ -67,7 +76,7 @@ export function createRelay(): Relay {
       broadcast('glasses', { type: 'anchor', anchor: message.anchor });
     },
     lines: (socket, message) => {
-      if (!message.lines) return clearLines();
+      if (!message.lines) return clearLinesFrom(socket);
       state.followedPlayer = socket;
       const hadAnchor = state.anchor !== null;
       state.lines = message.lines;
@@ -78,8 +87,7 @@ export function createRelay(): Relay {
     command: (_socket, message) => {
       const command: ServerMessage = { type: 'command', action: message.action, issuedMs: Date.now() };
       // A followed player that has gone (Safari reconnects on a new socket) falls back to every player.
-      const followed = state.followedPlayer;
-      if (followed && roles.get(followed) === 'player') return send(followed, command);
+      if (state.followedPlayer && !isFollowedPlayerGone()) return send(state.followedPlayer, command);
       broadcast('player', command);
     },
   };
