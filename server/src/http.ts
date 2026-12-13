@@ -66,7 +66,8 @@ export function streamFileWithRanges(req: http.IncomingMessage, res: http.Server
 // Single-page app: unknown paths fall back to index.html; paths that escape the folder are refused.
 export function serveStatic(res: http.ServerResponse, rootDir: string, pathname: string): void {
   const requested = path.resolve(rootDir, `.${decodeURIComponent(pathname)}`);
-  if (!requested.startsWith(rootDir)) return sendJson(res, 403, { error: 'forbidden' });
+  const isInsideRoot = requested === rootDir || requested.startsWith(rootDir + path.sep);
+  if (!isInsideRoot) return sendJson(res, 403, { error: 'forbidden' });
   const isFile = fs.existsSync(requested) && fs.statSync(requested).isFile();
   const filePath = isFile ? requested : path.join(rootDir, 'index.html');
   if (!fs.existsSync(filePath)) return sendJson(res, 503, { error: 'Player not built yet: run npm run build -w web' });
