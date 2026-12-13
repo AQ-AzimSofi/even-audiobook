@@ -36,6 +36,8 @@ function publishAnchor(anchor: Anchor | null): void {
 
 function saveProgress(): void {
   if (!session.book) return;
+  // Until metadata loads, currentTime is the 0 left by swapping the source, not this book's position.
+  if (ui.audio.readyState < ui.audio.HAVE_METADATA) return;
   savePosition(session.book.id, ui.audio.currentTime);
   session.lastSavedMs = Date.now();
 }
