@@ -33,3 +33,9 @@ test('parseClientMessage_unknownCommand_returnsNull', () => {
 test('parseClientMessage_notJson_returnsNull', () => {
   assert.equal(parseClientMessage('nope'), null);
 });
+
+test('parseClientMessage_prototypeKeyType_returnsNull', () => {
+  ['valueOf', 'toString', 'hasOwnProperty', '__proto__'].forEach((type) => {
+    assert.equal(parseClientMessage(JSON.stringify({ type })), null);
+  });
+});

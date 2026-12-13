@@ -36,6 +36,7 @@ const PARSERS: Record<string, (message: JsonRecord) => ClientMessage | null> = {
 export function parseClientMessage(raw: string): ClientMessage | null {
   const message = parseJson(raw);
   if (!isRecord(message) || typeof message.type !== 'string') return null;
-  const parse = PARSERS[message.type];
-  return parse ? parse(message) : null;
+  // Own keys only: a type such as 'valueOf' would otherwise reach an Object.prototype method and throw.
+  if (!Object.hasOwn(PARSERS, message.type)) return null;
+  return PARSERS[message.type](message);
 }
