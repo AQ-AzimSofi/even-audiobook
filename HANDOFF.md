@@ -21,16 +21,15 @@ in sync with audio playing from the iPhone through AirPods.
   QR dev loads die on lock. Private builds fail the 5-minute lock test.
 - Audio played inside the Even Hub WebView freezes on iOS lock
   (everything-evenhub issue #26, no fix from Even). Reported to work on Android.
-- Chosen plan for a locked phone (hybrid):
-  native iOS player (AVPlayer, background audio mode, AirPods remote commands)
-  + Even Hub Beta app as the display.
-  They share an anchor `{playing, position_secs, at_ms, rate}` through a small HTTPS relay,
-  sent only on play/pause/seek. The display computes
+- Chosen plan for a locked phone, tested and built: a Safari page plays the audio, and the Even Hub
+  Beta app shows the lines. They share an anchor `{playing, position_secs, at_ms, rate}` through a
+  small relay, sent on play/pause/seek. The display computes
   `position_secs + (Date.now() - at_ms) / 1000 * rate`.
-- Until then, use the screen-on version (Auto-Lock: Never) with the audio in the Even Hub app.
-- Cheaper option to try first (Safari web app): a Safari page plays the audio instead of a native app,
-  with the same anchor relay. Nothing to install, could live in yomi-sapo. Likely limit: glasses swipes
-  wait until unlock, so use AirPods buttons while locked. Test kit: `spike/locked-tests` (PR #2).
+  The lock tests (`spike/locked-tests/RESULTS.md`) passed: audio keeps playing, AirPods presses reach
+  the server within 0.04 s, and glasses taps and swipes control the audio while locked (with about
+  1 to 2 s of lag).
+- Fallback if Safari ever stops working: a native iOS player (AVPlayer, background audio mode) with the
+  same relay.
 
 ## Next steps (on the Mac)
 1. Spike plan A: Vite + `@evenrealities/even_hub_sdk`, play `<audio>`, push lines;
