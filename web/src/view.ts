@@ -1,9 +1,9 @@
 import type { Book, Cue, RelayStatus } from '@even-audiobook/shared';
 
-function byId<T extends HTMLElement>(id: string): T {
-  const element = document.getElementById(id);
+function byId<T extends Element = HTMLElement>(id: string): T {
+  const element = document.querySelector<T>(`#${id}`);
   if (!element) throw new Error(`Missing #${id} in index.html`);
-  return element as T;
+  return element;
 }
 
 export const ui = {
@@ -24,8 +24,8 @@ export const ui = {
   previousLine: byId<HTMLButtonElement>('previous-line'),
   toggle: byId<HTMLButtonElement>('toggle'),
   nextLine: byId<HTMLButtonElement>('next-line'),
-  iconPlay: byId('icon-play'),
-  iconPause: byId('icon-pause'),
+  iconPlay: byId<SVGSVGElement>('icon-play'),
+  iconPause: byId<SVGSVGElement>('icon-pause'),
   audio: byId<HTMLAudioElement>('audio'),
 };
 
@@ -72,8 +72,8 @@ export function renderProgress(audio: HTMLAudioElement): void {
 }
 
 export function renderPlaying(isPlaying: boolean): void {
-  ui.iconPlay.hidden = isPlaying;
-  ui.iconPause.hidden = !isPlaying;
+  ui.iconPlay.toggleAttribute('hidden', isPlaying);
+  ui.iconPause.toggleAttribute('hidden', !isPlaying);
   ui.toggle.setAttribute('aria-label', isPlaying ? 'Pause' : 'Play');
 }
 
