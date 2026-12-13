@@ -37,6 +37,7 @@ button { font: inherit; color: inherit; cursor: pointer; }
 button:focus-visible, input:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 
 .muted { color: var(--muted); }
+.error { color: var(--bad); }
 
 .books { list-style: none; padding: 0; margin: 0; display: grid; gap: 10px; }
 .books button {

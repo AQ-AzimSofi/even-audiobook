@@ -10,6 +10,7 @@ export const ui = {
   library: byId('library'),
   books: byId<HTMLUListElement>('books'),
   libraryEmpty: byId('library-empty'),
+  libraryError: byId('library-error'),
   player: byId('player'),
   back: byId<HTMLButtonElement>('back'),
   status: byId('status'),
@@ -42,6 +43,11 @@ export function formatClock(totalSecs: number): string {
 export function showView(view: 'library' | 'player'): void {
   ui.library.hidden = view !== 'library';
   ui.player.hidden = view !== 'player';
+}
+
+export function renderLibraryError(message: string): void {
+  ui.libraryError.hidden = message === '';
+  ui.libraryError.textContent = message;
 }
 
 export function renderBooks(books: Book[], onPick: (book: Book) => void): void {

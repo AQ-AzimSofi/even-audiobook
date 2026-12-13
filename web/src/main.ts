@@ -3,7 +3,7 @@ import type { Anchor, Book, Cue } from '@even-audiobook/shared';
 import { createAudioPlayer } from './audioPlayer.ts';
 import { bindMediaSession } from './mediaSession.ts';
 import { loadLastBookId, loadPositionSecs, savePosition } from './positionStore.ts';
-import { renderBooks, renderLines, renderPlaying, renderProgress, renderStatus, showView, ui } from './view.ts';
+import { renderBooks, renderLibraryError, renderLines, renderPlaying, renderProgress, renderStatus, showView, ui } from './view.ts';
 
 const SAVE_INTERVAL_MS = 5_000;
 const RELAY_URL = `${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/ws`;
@@ -47,7 +47,18 @@ async function openBook(book: Book): Promise<void> {
   ui.title.textContent = book.title;
   player.load(book, cues, loadPositionSecs(book.id));
   renderLines(cues, 0);
+  renderLibraryError('');
   showView('player');
+}
+
+function showLoadError(error: unknown): void {
+  console.error(error);
+  renderLibraryError(`Could not load from the server: ${error instanceof Error ? error.message : String(error)}`);
+  showView('library');
+}
+
+function openBookOrShowError(book: Book): void {
+  openBook(book).catch(showLoadError);
 }
 
 function onTimeUpdate(): void {
@@ -80,10 +91,10 @@ ui.back.addEventListener('click', () => {
 
 async function start(): Promise<void> {
   const books = await fetchJson<Book[]>('/api/books');
-  renderBooks(books, (book) => void openBook(book));
+  renderBooks(books, openBookOrShowError);
   const lastBook = books.find((book) => book.id === loadLastBookId());
   if (lastBook) return openBook(lastBook);
   showView('library');
 }
 
-void start();
+start().catch(showLoadError);
