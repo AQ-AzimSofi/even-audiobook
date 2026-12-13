@@ -31,13 +31,12 @@ in sync with audio playing from the iPhone through AirPods.
 - Fallback if Safari ever stops working: a native iOS player (AVPlayer, background audio mode) with the
   same relay.
 
-## Status
-- Built: the Safari player, the relay server and the Even Hub glasses app (PRs #3 to #6), running on a PC
-  reached through Tailscale. The glasses package is built locally with `npm run pack`.
-- Lag measured in the lock tests: server to Safari about 1 s on average (0.1 to 2 s, slowest when
-  resuming from a pause), plus up to 0.5 s for the glasses text.
-- Next: link yomi-sapo's reader to the glasses, so recorded and TTS books both show on the lens.
-- Native player work is only needed if Safari stops playing while locked.
+## Status (end of 2026-12-13)
+- Done: yomi-sapo's reader drives the glasses through a relay on AWS (`wss://relay.yomi-sapo.click/ws`,
+  yomi-sapo PRs #103 to #105); glasses build v0.2.18015 on Beta. Recorded and TTS books both keep playing
+  while locked, and glasses taps resume after long pauses (yomi-sapo #96 to #98, #101, #102).
+- The PC relay and Safari player (PRs #3 to #6) remain as a fallback; they are not auto-started.
+- Open ideas, not started: glasses following the rephrase in "both" mode; long press for the rephrase.
 
 ## Resuming on another machine
-Start a new Claude Code session in this folder and say "read HANDOFF.md".
+Start a new Claude Code session in this folder; `CLAUDE.md` is loaded automatically.
