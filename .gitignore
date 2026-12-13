@@ -5,3 +5,5 @@ dist/
 *.ehpk
 library/
 .env
+web/dist/
+glasses/dist/
