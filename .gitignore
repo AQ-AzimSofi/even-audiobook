@@ -7,3 +7,4 @@ library/
 .env
 web/dist/
 glasses/dist/
+events.jsonl
