@@ -1,0 +1,28 @@
+import fs from 'node:fs';
+import path from 'node:path';
+
+export type ServerConfig = {
+  port: number;
+  libraryDir: string;
+  relayToken: string;
+  webDistDir: string;
+};
+
+function requireEnv(name: string): string {
+  const value = process.env[name];
+  if (!value) throw new Error(`Set ${name} before starting the server (see README).`);
+  return value;
+}
+
+export function loadConfig(): ServerConfig {
+  const libraryDir = path.resolve(requireEnv('LIBRARY_DIR'));
+  if (!fs.existsSync(libraryDir)) throw new Error(`LIBRARY_DIR does not exist: ${libraryDir}`);
+  const relayToken = requireEnv('RELAY_TOKEN');
+  if (relayToken.length < 16) throw new Error('RELAY_TOKEN must be at least 16 characters.');
+  return {
+    port: Number(process.env.PORT ?? 8787),
+    libraryDir,
+    relayToken,
+    webDistDir: path.resolve(import.meta.dirname, '../../web/dist'),
+  };
+}
