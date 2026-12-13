@@ -35,7 +35,13 @@ const manifest = {
 };
 fs.writeFileSync(path.join(APP_DIR, 'app.json'), JSON.stringify(manifest, null, 2));
 
-const run = (command, args, env = {}) => execFileSync(command, args, { cwd: APP_DIR, stdio: 'inherit', env: { ...process.env, ...env } });
+// Windows starts npx and evenhub through .cmd shims, which Node only runs with a shell. The arguments are fixed strings.
+const run = (command, args, env = {}) => execFileSync(command, args, {
+  cwd: APP_DIR,
+  stdio: 'inherit',
+  env: { ...process.env, ...env },
+  shell: process.platform === 'win32',
+});
 run('npx', ['vite', 'build'], { VITE_RELAY_URL: relayOrigin });
 run('evenhub', ['pack', 'app.json', 'dist', '-o', 'locked-test.ehpk']);
 
