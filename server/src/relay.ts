@@ -40,6 +40,12 @@ export function createRelay(): Relay {
     });
   };
 
+  const clearLines = () => {
+    if (!state.lines) return;
+    state.lines = null;
+    broadcast('glasses', { type: 'lines', lines: null });
+  };
+
   const handlers: MessageHandlers = {
     hello: (socket, message) => {
       roles.set(socket, message.role);
@@ -50,13 +56,11 @@ export function createRelay(): Relay {
       const takesOverFromLines = state.lines !== null && message.anchor.playing;
       state.anchor = message.anchor;
       state.anchorReceivedMs = Date.now();
-      if (takesOverFromLines) {
-        state.lines = null;
-        broadcast('glasses', { type: 'lines', lines: null });
-      }
+      if (takesOverFromLines) clearLines();
       broadcast('glasses', { type: 'anchor', anchor: message.anchor });
     },
     lines: (_socket, message) => {
+      if (!message.lines) return clearLines();
       const hadAnchor = state.anchor !== null;
       state.lines = message.lines;
       state.anchor = null;

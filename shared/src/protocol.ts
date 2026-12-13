@@ -22,7 +22,8 @@ export type ClientRole = 'player' | 'glasses';
 export type ClientMessage =
   | { type: 'hello'; role: ClientRole }
   | { type: 'anchor'; anchor: Anchor }
-  | { type: 'lines'; lines: Lines }
+  // null when the reader stops, so the glasses do not keep a closed book's sentence
+  | { type: 'lines'; lines: Lines | null }
   | { type: 'command'; action: PlayerAction };
 
 export type ServerMessage =

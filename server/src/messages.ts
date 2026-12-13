@@ -41,6 +41,7 @@ const PARSERS: Record<string, (message: JsonRecord) => ClientMessage | null> = {
     return anchor ? { type: 'anchor', anchor } : null;
   },
   lines: (message) => {
+    if (message.lines === null) return { type: 'lines', lines: null };
     const lines = parseLines(message.lines);
     return lines ? { type: 'lines', lines } : null;
   },
