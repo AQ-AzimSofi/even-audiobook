@@ -149,3 +149,24 @@ test('relay_commandAfterTheFollowedPlayerLeft_reachesEveryPlayer', async (t) => 
 
   assert.equal(safari.received.at(-1)?.type, 'command');
 });
+
+test('relay_readerReconnectingWithItsLines_isFollowedAgain', async (t) => {
+  const relay = await startRelay();
+  t.after(relay.close);
+  const glasses = await connect(relay.url, 'glasses');
+  const safari = await connect(relay.url, 'player');
+  const oldReader = await connect(relay.url, 'player');
+  oldReader.send({ type: 'lines', lines: LINES });
+  await settle();
+  oldReader.socket.close();
+  const reader = await connect(relay.url, 'player');
+  t.after(() => [glasses, safari, reader].forEach(({ socket }) => socket.close()));
+
+  reader.send({ type: 'lines', lines: LINES });
+  await settle();
+  glasses.send({ type: 'command', action: 'toggle' });
+  await settle();
+
+  assert.equal(reader.received.at(-1)?.type, 'command');
+  assert.equal(safari.received.some((message) => message.type === 'command'), false);
+});
