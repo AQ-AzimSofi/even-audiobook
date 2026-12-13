@@ -9,3 +9,4 @@ web/dist/
 glasses/dist/
 glasses/app.json
 glasses/*.ehpk
+events.jsonl
