@@ -98,3 +98,17 @@ test('relay_pausedAnchorAfterLines_keepsTheLines', async (t) => {
 
   assert.deepEqual(glasses.received.at(-1), { type: 'lines', lines: LINES });
 });
+
+test('relay_linesNull_clearsTheLinesAndKeepsTheAnchor', async (t) => {
+  const relay = await startRelay();
+  t.after(relay.close);
+  const glasses = await connect(relay.url, 'glasses');
+  const player = await connect(relay.url, 'player');
+  t.after(() => [glasses, player].forEach(({ socket }) => socket.close()));
+
+  player.send({ type: 'lines', lines: LINES });
+  player.send({ type: 'lines', lines: null });
+  await settle();
+
+  assert.deepEqual(glasses.received.slice(-2), [{ type: 'lines', lines: LINES }, { type: 'lines', lines: null }]);
+});

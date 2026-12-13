@@ -55,3 +55,7 @@ test('parseClientMessage_linesLongerThanTheLimit_returnsNull', () => {
   const raw = JSON.stringify({ type: 'lines', lines: { ...VALID_LINES, current: 'x'.repeat(2_001) } });
   assert.equal(parseClientMessage(raw), null);
 });
+
+test('parseClientMessage_linesNull_meansTheReaderStopped', () => {
+  assert.deepEqual(parseClientMessage('{"type":"lines","lines":null}'), { type: 'lines', lines: null });
+});
