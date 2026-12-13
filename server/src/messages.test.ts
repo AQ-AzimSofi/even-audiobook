@@ -59,3 +59,7 @@ test('parseClientMessage_linesLongerThanTheLimit_returnsNull', () => {
 test('parseClientMessage_linesNull_meansTheReaderStopped', () => {
   assert.deepEqual(parseClientMessage('{"type":"lines","lines":null}'), { type: 'lines', lines: null });
 });
+
+test('parseClientMessage_keepalive_returnsMessage', () => {
+  assert.deepEqual(parseClientMessage('{"type":"keepalive"}'), { type: 'keepalive' });
+});

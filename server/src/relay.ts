@@ -96,6 +96,8 @@ export function createRelay(): Relay {
       if (state.followedPlayer && !isFollowedPlayerGone()) return send(state.followedPlayer, command);
       broadcast('player', command);
     },
+    // This relay's own ping already reveals dead sockets.
+    keepalive: () => undefined,
   };
 
   // A player that vanished mid-play would leave the glasses scrolling forever. Keeping the line (paused) rather than

@@ -28,7 +28,9 @@ export type ClientMessage =
   | { type: 'anchor'; anchor: Anchor }
   // null when the reader stops, so the glasses do not keep a closed book's sentence
   | { type: 'lines'; lines: Lines | null }
-  | { type: 'command'; action: PlayerAction };
+  | { type: 'command'; action: PlayerAction }
+  // Sent every 15 s: yomi-sapo's API Gateway relay never pings, and drops a client silent for 45 s.
+  | { type: 'keepalive' };
 
 export type ServerMessage =
   | { type: 'anchor'; anchor: Anchor | null }

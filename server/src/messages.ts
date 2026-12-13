@@ -46,6 +46,7 @@ const PARSERS: Record<string, (message: JsonRecord) => ClientMessage | null> = {
     return lines ? { type: 'lines', lines } : null;
   },
   command: (message) => (PLAYER_ACTIONS.includes(message.action as PlayerAction) ? { type: 'command', action: message.action as PlayerAction } : null),
+  keepalive: () => ({ type: 'keepalive' }),
 };
 
 export function parseClientMessage(raw: string): ClientMessage | null {

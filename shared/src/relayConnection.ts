@@ -15,10 +15,15 @@ type RelayOptions = {
 
 const FIRST_RETRY_MS = 1_000;
 const MAX_RETRY_MS = 10_000;
+const KEEPALIVE_MS = 15_000;
 
 // Reconnects forever with backoff; callers resend their state when the status becomes 'open'.
 export function connectRelay({ url, role, onMessage, onStatus }: RelayOptions): RelayConnection {
-  const state = { socket: null as WebSocket | null, retryMs: FIRST_RETRY_MS };
+  const state = {
+    socket: null as WebSocket | null,
+    retryMs: FIRST_RETRY_MS,
+    keepaliveTimer: undefined as ReturnType<typeof setInterval> | undefined,
+  };
 
   const connect = () => {
     onStatus('connecting');
@@ -27,10 +32,15 @@ export function connectRelay({ url, role, onMessage, onStatus }: RelayOptions): 
     socket.addEventListener('open', () => {
       state.retryMs = FIRST_RETRY_MS;
       socket.send(JSON.stringify({ type: 'hello', role } satisfies ClientMessage));
+      clearInterval(state.keepaliveTimer);
+      state.keepaliveTimer = setInterval(() => {
+        if (socket.readyState === WebSocket.OPEN) socket.send(JSON.stringify({ type: 'keepalive' } satisfies ClientMessage));
+      }, KEEPALIVE_MS);
       onStatus('open');
     });
     socket.addEventListener('message', (event) => onMessage(JSON.parse(String(event.data)) as ServerMessage));
     socket.addEventListener('close', () => {
+      clearInterval(state.keepaliveTimer);
       onStatus('closed');
       setTimeout(connect, state.retryMs);
       state.retryMs = Math.min(state.retryMs * 2, MAX_RETRY_MS);
