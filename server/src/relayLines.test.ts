@@ -112,3 +112,40 @@ test('relay_linesNull_clearsTheLinesAndKeepsTheAnchor', async (t) => {
 
   assert.deepEqual(glasses.received.slice(-2), [{ type: 'lines', lines: LINES }, { type: 'lines', lines: null }]);
 });
+
+test('relay_commandWhileFollowingTheReader_reachesOnlyTheReader', async (t) => {
+  const relay = await startRelay();
+  t.after(relay.close);
+  const glasses = await connect(relay.url, 'glasses');
+  const safari = await connect(relay.url, 'player');
+  const reader = await connect(relay.url, 'player');
+  t.after(() => [glasses, safari, reader].forEach(({ socket }) => socket.close()));
+
+  safari.send({ type: 'anchor', anchor: { ...ANCHOR, playing: false } });
+  reader.send({ type: 'lines', lines: LINES });
+  safari.send({ type: 'anchor', anchor: { ...ANCHOR, playing: false } });
+  await settle();
+  glasses.send({ type: 'command', action: 'toggle' });
+  await settle();
+
+  assert.equal(reader.received.at(-1)?.type, 'command');
+  assert.equal(safari.received.some((message) => message.type === 'command'), false);
+});
+
+test('relay_commandAfterTheFollowedPlayerLeft_reachesEveryPlayer', async (t) => {
+  const relay = await startRelay();
+  t.after(relay.close);
+  const glasses = await connect(relay.url, 'glasses');
+  const reader = await connect(relay.url, 'player');
+  const safari = await connect(relay.url, 'player');
+  t.after(() => [glasses, safari].forEach(({ socket }) => socket.close()));
+
+  reader.send({ type: 'lines', lines: LINES });
+  await settle();
+  reader.socket.close();
+  await settle();
+  glasses.send({ type: 'command', action: 'toggle' });
+  await settle();
+
+  assert.equal(safari.received.at(-1)?.type, 'command');
+});
