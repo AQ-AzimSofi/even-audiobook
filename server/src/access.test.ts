@@ -32,3 +32,7 @@ test('checkAccess_tunnelAudio_isForbiddenEvenWithToken', () => {
 test('checkAccess_tunnelPlayerPage_isForbidden', () => {
   assert.equal(fromTunnel('/', TOKEN), 'forbidden');
 });
+
+test('checkAccess_tunnelPairPage_isForbiddenEvenWithToken', () => {
+  assert.equal(fromTunnel('/pair', TOKEN), 'forbidden');
+});

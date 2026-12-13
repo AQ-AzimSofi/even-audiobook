@@ -5,6 +5,9 @@ export type ServerConfig = {
   port: number;
   libraryDir: string;
   relayToken: string;
+  // The https address the glasses use; also where yomi-sapo's reader reaches the relay.
+  relayOrigin: string | null;
+  readerUrl: string;
   webDistDir: string;
 };
 
@@ -23,6 +26,8 @@ export function loadConfig(): ServerConfig {
     port: Number(process.env.PORT ?? 8787),
     libraryDir,
     relayToken,
+    relayOrigin: process.env.RELAY_ORIGIN || null,
+    readerUrl: process.env.READER_URL || 'https://yomi-sapo.click',
     webDistDir: path.resolve(import.meta.dirname, '../../web/dist'),
   };
 }
