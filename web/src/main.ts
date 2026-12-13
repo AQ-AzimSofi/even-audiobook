@@ -44,9 +44,13 @@ function saveProgress(): void {
 
 async function openBook(book: Book): Promise<void> {
   session.requestedBookId = book.id;
-  const cues = await fetchJson<Cue[]>(`/api/books/${encodeURIComponent(book.id)}/timings`);
-  // A later tap wins even if this book's timings arrive after it.
-  if (session.requestedBookId !== book.id) return;
+  // A later tap wins even if this book's timings, or its failure, arrive after it.
+  const isStillRequested = () => session.requestedBookId === book.id;
+  const cues = await fetchJson<Cue[]>(`/api/books/${encodeURIComponent(book.id)}/timings`).catch((error: unknown) => {
+    if (isStillRequested()) throw error;
+    return null;
+  });
+  if (!cues || !isStillRequested()) return;
   session.book = book;
   session.shownIndex = -1;
   ui.title.textContent = book.title;
