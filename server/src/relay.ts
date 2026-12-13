@@ -33,6 +33,7 @@ export function createRelay(): Relay {
     anchorReceivedMs: 0,
     lines: null as Lines | null,
     followedPlayer: null as WebSocket | null,
+    isClearPending: false,
   };
 
   const send = (socket: WebSocket, message: ServerMessage) => {
@@ -47,6 +48,7 @@ export function createRelay(): Relay {
   };
 
   const clearLines = () => {
+    state.isClearPending = false;
     if (!state.lines) return;
     state.lines = null;
     broadcast('glasses', { type: 'lines', lines: null });
@@ -56,9 +58,12 @@ export function createRelay(): Relay {
 
   // An idle reader tab says lines: null on every connect; only the followed reader, or one returning after the
   // followed reader died, may clear what the glasses show.
+  // A null from another socket may be the followed reader itself, back on a new socket before the heartbeat has
+  // dropped its old one; it is held and applied when that old socket closes. The cost: with a second, idle reader
+  // tab open, a locked pause on the reading tab (which also drops off the heartbeat) clears the glasses.
   const clearLinesFrom = (socket: WebSocket) => {
-    if (socket !== state.followedPlayer && !isFollowedPlayerGone()) return;
-    clearLines();
+    if (socket === state.followedPlayer || isFollowedPlayerGone()) return clearLines();
+    state.isClearPending = true;
   };
 
   const handlers: MessageHandlers = {
@@ -78,6 +83,7 @@ export function createRelay(): Relay {
     lines: (socket, message) => {
       if (!message.lines) return clearLinesFrom(socket);
       state.followedPlayer = socket;
+      state.isClearPending = false;
       const hadAnchor = state.anchor !== null;
       state.lines = message.lines;
       state.anchor = null;
@@ -116,6 +122,7 @@ export function createRelay(): Relay {
     socket.on('close', () => {
       const wasPlayer = roles.get(socket) === 'player';
       roles.delete(socket);
+      if (socket === state.followedPlayer && state.isClearPending) clearLines();
       if (wasPlayer) freezeAnchorIfPlayerGone();
     });
     // ws closes the socket itself after a protocol error; without a listener the error would end the process.
