@@ -31,7 +31,7 @@ function streamWithRanges(req, res, filePath) {
     pipeline(fs.createReadStream(filePath), res, () => {});
     return;
   }
-  const first = match[1] ? Number(match[1]) : sizeBytes - Number(match[2]);
+  const first = match[1] ? Number(match[1]) : Math.max(0, sizeBytes - Number(match[2]));
   const last = match[1] && match[2] ? Math.min(Number(match[2]), sizeBytes - 1) : sizeBytes - 1;
   const isSatisfiable = (match[1] || match[2]) && first >= 0 && first <= last;
   if (!isSatisfiable) {
