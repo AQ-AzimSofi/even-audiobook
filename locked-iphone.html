@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Locked iPhone playback</title>
-<meta name="claude:search" content="An explainer on keeping an audiobook playing and smart-glasses subtitles moving while an iPhone is locked. It shows what stops on lock, compares four fixes as cards, and walks through a step-by-step sync scenario between a native player app and a glasses display app. Similar to a lyrics-sync or second-screen architecture note.">
+<meta name="claude:search" content="An explainer on keeping an audiobook playing and smart-glasses subtitles moving while an iPhone is locked. It shows what stops on lock, compares five fixes as cards, and walks through a step-by-step sync scenario between a native player app and a glasses display app. Similar to a lyrics-sync or second-screen architecture note.">
 <link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@600;700&family=Inter:wght@400;600&family=Noto+Sans+JP:wght@400;700&display=swap" rel="stylesheet">
 <style>
 :root{color-scheme:dark;--bg:#10201b;--panel:#17302a;--deep:#0d1a16;--line:#2a4a41;--ink:#eef5f1;--mute:#9fb8ae;--lens:#9dffc4;--acc:#ff8a6b;--bad:#ff6b6b;--ok:#7fe0a6;--unk:#ffd166}
@@ -36,9 +36,7 @@ button:disabled{opacity:.4;cursor:default}
 .mrow.head{font-size:13px;color:var(--mute);padding-top:0}
 .pill{display:inline-block;padding:3px 10px;border-radius:99px;font-size:13px;font-weight:600;text-align:center}
 .g{background:#1f4a39;color:var(--ok)}.r{background:#4a1f1f;color:#ffb3b3}.y{background:#4a3f1a;color:var(--unk)}
-.four{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:16px}
-@media(max-width:1000px){.four{grid-template-columns:repeat(2,minmax(0,1fr))}}
-@media(max-width:600px){.four{grid-template-columns:minmax(0,1fr)}}
+.four{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:16px}
 .card{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:18px}
 .card.pick{border-color:var(--acc);box-shadow:0 0 0 1px var(--acc)}
 .tag{display:inline-block;font-size:13px;padding:2px 10px;border-radius:99px;margin-bottom:8px;font-weight:600}
@@ -70,7 +68,7 @@ ol.tests .n{grid-row:span 2;font:700 22px "Inter Tight",sans-serif;color:var(--u
 </style>
 </head>
 <body>
-<nav class="scroll" aria-label="Sections"><a href="#what">What stops</a><a href="#fixes">Four fixes</a><a href="#hybrid">How the hybrid syncs</a><a href="#controls">Controls</a><a href="#tests">Test first</a><a href="#sources">Sources</a></nav>
+<nav class="scroll" aria-label="Sections"><a href="#what">What stops</a><a href="#fixes">Five fixes</a><a href="#hybrid">How the hybrid syncs</a><a href="#controls">Controls</a><a href="#tests">Test first</a><a href="#sources">Sources</a></nav>
 
 <section class="band" id="what">
  <div class="wrap hero">
@@ -92,7 +90,7 @@ ol.tests .n{grid-row:span 2;font:700 22px "Inter Tight",sans-serif;color:var(--u
 
 <section class="band alt" id="fixes">
  <div class="wrap">
-  <h2>Four ways around it; build the hybrid if you need the phone locked</h2>
+  <h2>Five ways around it; try the Safari web app first, and build the native hybrid only if it fails</h2>
   <div class="four">
    <div class="card">
     <span class="tag pill y">1. Keep the screen on</span>
@@ -100,17 +98,22 @@ ol.tests .n{grid-row:span 2;font:700 22px "Inter Tight",sans-serif;color:var(--u
     <dl class="rows"><dt>How</dt><dd>Set Auto-Lock to Never, lower the brightness, and keep the Even app in front.</dd><dt>Cost</dt><dd>Phone battery, and the phone can't sit in your pocket screen-off.</dd><dt>Use</dt><dd>To build and test the plan A app now.</dd></dl>
    </div>
    <div class="card pick">
-    <span class="tag t-acc">2. Hybrid (recommended)</span>
+    <span class="tag t-acc">2. Safari web app (try first)</span>
+    <h3>A web page in Safari plays the audio; the Even Hub app shows the lines</h3>
+    <dl class="rows"><dt>How</dt><dd>Same anchor sync as the hybrid, but Safari plays the audio, so there is nothing to install. It could be a page in yomi-sapo.</dd><dt>Cost</dt><dd>Small. A web page plus the relay.</dd><dt>Risk</dt><dd>Swipes on the glasses probably wait until you unlock; while locked, use the AirPods buttons. Whether Safari can reach the server from a button press while locked is untested. Test kit: <code>spike/locked-tests</code>.</dd></dl>
+   </div>
+   <div class="card">
+    <span class="tag pill y">3. Native hybrid (fallback)</span>
     <h3>Small native player app plus the Even Hub display app</h3>
     <dl class="rows"><dt>How</dt><dd>An iOS app with background audio plays the file. The Even Hub Beta app shows the lines. They share a tiny "anchor" message.</dd><dt>Cost</dt><dd>A small Swift app (AVPlayer, background audio, one network call) and a small relay.</dd><dt>Official</dt><dd>Yes. The glasses stay on Even's connection.</dd></dl>
    </div>
    <div class="card">
-    <span class="tag pill r">3. Native app with direct Bluetooth</span>
+    <span class="tag pill r">4. Native app with direct Bluetooth</span>
     <h3>Replace the Even app's role completely</h3>
     <dl class="rows"><dt>How</dt><dd>A Swift app plays the audio and speaks the G2 protocol, as reverse-engineered by i-soxi and g2-kit.</dd><dt>Cost</dt><dd>Large. Nobody has published an iOS implementation, and the docs don't say whether it can share the glasses with the Even app.</dd><dt>Risk</dt><dd>Firmware updates can break it.</dd></dl>
    </div>
    <div class="card">
-    <span class="tag pill y">4. Wait, or use Android</span>
+    <span class="tag pill y">5. Wait, or use Android</span>
     <h3>Plan A as is</h3>
     <dl class="rows"><dt>How</dt><dd>One developer reports that WebView audio works locked on Android. On iOS, wait for Even to add a native audio API (issue #26).</dd><dt>Cost</dt><dd>Zero code. There's no date for an iOS fix.</dd></dl>
    </div>
