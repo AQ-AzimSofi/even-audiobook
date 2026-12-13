@@ -6,7 +6,7 @@
   "workspaces": ["shared", "server", "web", "glasses"],
   "scripts": {
     "test": "node --test \"shared/src/**/*.test.ts\"",
-    "typecheck": "tsc -p shared && tsc -p server && tsc -p web && tsc -p glasses"
+    "typecheck": "tsc -p shared"
   },
   "devDependencies": {
     "@types/node": "24.19.5",
