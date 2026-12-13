@@ -9,7 +9,8 @@ export type AudioPlayer = {
   cues: () => readonly Cue[];
 };
 
-const ANCHOR_EVENTS = ['play', 'pause', 'seeked', 'ratechange'];
+// 'playing' and 'waiting' mark when sound actually starts and stalls, so the glasses stop extrapolating while it buffers.
+const ANCHOR_EVENTS = ['play', 'playing', 'waiting', 'pause', 'seeked', 'ratechange'];
 
 export function audioUrl(book: Book): string {
   return `/api/books/${encodeURIComponent(book.id)}/audio`;
@@ -20,7 +21,8 @@ export function createAudioPlayer(audio: HTMLAudioElement, onAnchorChange: (anch
 
   const anchor = (): Anchor | null => {
     if (!session.book) return null;
-    return { bookId: session.book.id, playing: !audio.paused, positionSecs: audio.currentTime, atMs: Date.now(), rate: audio.playbackRate };
+    const isSounding = !audio.paused && audio.readyState >= audio.HAVE_FUTURE_DATA;
+    return { bookId: session.book.id, playing: isSounding, positionSecs: audio.currentTime, atMs: Date.now(), rate: audio.playbackRate };
   };
 
   const currentCueIndex = () => findCueIndex(session.cues, audio.currentTime);
