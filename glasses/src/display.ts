@@ -1,4 +1,4 @@
-import { CreateStartUpPageContainer, TextContainerProperty, TextContainerUpgrade } from '@evenrealities/even_hub_sdk';
+import { CreateStartUpPageContainer, StartUpPageCreateResult, TextContainerProperty, TextContainerUpgrade } from '@evenrealities/even_hub_sdk';
 import type { EvenAppBridge } from '@evenrealities/even_hub_sdk';
 import type { Cue } from '@even-audiobook/shared';
 
@@ -44,7 +44,8 @@ export async function createDisplay(bridge: EvenAppBridge): Promise<void> {
     content: ' ',
     isEventCapture: name === 'current' ? 1 : 0,
   }));
-  await bridge.createStartUpPageContainer(new CreateStartUpPageContainer({ containerTotalNum: textObject.length, textObject }));
+  const result = await bridge.createStartUpPageContainer(new CreateStartUpPageContainer({ containerTotalNum: textObject.length, textObject }));
+  if (result !== StartUpPageCreateResult.success) throw new Error(`Glasses refused the page layout: ${StartUpPageCreateResult[result]}`);
 }
 
 async function sendSlot(bridge: EvenAppBridge, name: SlotName, text: string): Promise<void> {

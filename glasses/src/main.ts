@@ -100,4 +100,4 @@ async function main(): Promise<void> {
   setInterval(() => void render(bridge), TICK_MS);
 }
 
-void main();
+main().catch((error: unknown) => console.error('glasses app stopped', error));
