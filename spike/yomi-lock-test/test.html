@@ -18,7 +18,7 @@
 </head>
 <body>
 <h1>yomi-sapo lock test</h1>
-<p>Tap a mode, lock the phone right away, wait 2 minutes, unlock. Then the next mode.</p>
+<p>Tap a mode, lock the phone right away, and keep it locked for a full 2 minutes without pressing anything. Then unlock and tap the next mode.</p>
 <button data-mode="ttsNewElement"><b>1. TTS as yomi-sapo does it now</b><span>new audio element per sentence</span></button>
 <button data-mode="ttsOneElement"><b>2. TTS with one reused element</b><span>same element, next clip swapped in, lock-screen controls</span></button>
 <button data-mode="recordingPauseSeek"><b>3. Recording as yomi-sapo does it now</b><span>pause at each sentence end, seek, play again</span></button>
@@ -70,6 +70,7 @@ async function ttsNewElement(token, count) {
     const audio = new Audio(`data:audio/mp3;base64,${clip}`);
     audio.onended = () => playIndex(index + 1);
     run.stopAudio = () => audio.pause();
+    run.currentAudio = audio;
     try {
       await audio.play();
       startSentence(index);
@@ -84,6 +85,7 @@ async function ttsNewElement(token, count) {
 async function ttsOneElement(token, count) {
   const audio = run.sharedAudio ?? (run.sharedAudio = new Audio());
   run.stopAudio = () => audio.pause();
+  run.currentAudio = audio;
   const nextClip = { index: 0, promise: fetchClip(0) };
   const playIndex = async (index) => {
     if (token !== run.token || index >= count) return log('done');
@@ -99,7 +101,6 @@ async function ttsOneElement(token, count) {
       failPlay(error, index);
     }
   };
-  bindMediaSession(audio);
   await playIndex(0);
 }
 
@@ -107,6 +108,7 @@ async function ttsOneElement(token, count) {
 async function recordingPauseSeek(token, count) {
   const audio = run.bookAudio ?? (run.bookAudio = new Audio('/book.m4a'));
   run.stopAudio = () => audio.pause();
+  run.currentAudio = audio;
   const playCue = async (index) => {
     if (token !== run.token || index >= count) return log('done');
     const cueEnd = (index + 1) * CUE_SECS;
@@ -127,11 +129,12 @@ async function recordingPauseSeek(token, count) {
   await playCue(0);
 }
 
-function bindMediaSession(audio) {
+// Lock-screen buttons always act on whichever element the running mode is playing.
+function bindMediaSession() {
   if (!('mediaSession' in navigator)) return;
   navigator.mediaSession.metadata = new MediaMetadata({ title: 'yomi-sapo lock test', artist: run.mode });
-  navigator.mediaSession.setActionHandler('play', () => { log('media', { action: 'play' }); audio.play(); });
-  navigator.mediaSession.setActionHandler('pause', () => { log('media', { action: 'pause' }); audio.pause(); });
+  navigator.mediaSession.setActionHandler('play', () => { log('media', { action: 'play' }); run.currentAudio?.play(); });
+  navigator.mediaSession.setActionHandler('pause', () => { log('media', { action: 'pause' }); run.currentAudio?.pause(); });
 }
 
 const MODES = { ttsNewElement, ttsOneElement, recordingPauseSeek };
@@ -145,6 +148,7 @@ document.querySelectorAll('button[data-mode]').forEach((button) => {
     document.querySelectorAll('button').forEach((other) => other.classList.toggle('active', other === button));
     const { count } = await (await fetch('/api/clip-count')).json();
     log('start', { count });
+    bindMediaSession();
     MODES[run.mode](run.token, count);
   });
 });
