@@ -63,7 +63,7 @@ The owner signs in themselves.
 ## PC relay (optional fallback)
 
 - `npm start` on this PC; reachable over Tailscale as `http://even-audiobook` (player) and
-  `https://even-audiobook.taild57187.ts.net` (glasses, via `tailscale serve`). Not auto-started.
+  `https://even-audiobook.<tailnet>.ts.net` (glasses, via `tailscale serve`). Not auto-started.
 - Requests from the home network/tailnet skip the token check (`server/src/access.ts`); the tunnel path needs it.
 - Copyrighted audio and `timings.json` stay outside git (`LIBRARY_DIR`). Real data lives in yomi-sapo `temp/books/`.
 
