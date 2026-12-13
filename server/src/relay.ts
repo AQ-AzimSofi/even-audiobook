@@ -1,6 +1,7 @@
 import type http from 'node:http';
 import type { Duplex } from 'node:stream';
 import { WebSocket, WebSocketServer } from 'ws';
+import { computePositionSecs } from '@even-audiobook/shared';
 import type { Anchor, ClientMessage, ClientRole, ServerMessage } from '@even-audiobook/shared';
 import { parseClientMessage } from './messages.ts';
 
@@ -14,11 +15,17 @@ export type Relay = {
   latestAnchor: () => Anchor | null;
 };
 
+// atMs is on the phone's clock, so elapsed time measured on the server is added to it instead of using the server's own clock.
+export function pauseAnchorAfter(anchor: Anchor, elapsedMs: number): Anchor {
+  const atMs = anchor.atMs + elapsedMs;
+  return { ...anchor, playing: false, positionSecs: computePositionSecs(anchor, atMs), atMs };
+}
+
 export function createRelay(): Relay {
   const server = new WebSocketServer({ noServer: true });
   const roles = new Map<WebSocket, ClientRole>();
   const aliveSockets = new WeakSet<WebSocket>();
-  const state = { anchor: null as Anchor | null };
+  const state = { anchor: null as Anchor | null, anchorReceivedMs: 0 };
 
   const send = (socket: WebSocket, message: ServerMessage) => {
     if (socket.readyState !== WebSocket.OPEN) return;
@@ -38,9 +45,19 @@ export function createRelay(): Relay {
     },
     anchor: (_socket, message) => {
       state.anchor = message.anchor;
+      state.anchorReceivedMs = Date.now();
       broadcast('glasses', { type: 'anchor', anchor: message.anchor });
     },
     command: (_socket, message) => broadcast('player', { type: 'command', action: message.action, issuedMs: Date.now() }),
+  };
+
+  // A player that vanished mid-play would leave the glasses scrolling forever. Keeping the line (paused) rather than
+  // clearing it matters because a locked, paused Safari stops answering pings and is dropped by the heartbeat.
+  const freezeAnchorIfPlayerGone = () => {
+    const hasPlayer = [...roles.values()].includes('player');
+    if (hasPlayer || !state.anchor?.playing) return;
+    state.anchor = pauseAnchorAfter(state.anchor, Date.now() - state.anchorReceivedMs);
+    broadcast('glasses', { type: 'anchor', anchor: state.anchor });
   };
 
   const dispatch = (socket: WebSocket, message: ClientMessage) => {
@@ -55,7 +72,11 @@ export function createRelay(): Relay {
       const message = parseClientMessage(String(data));
       if (message) dispatch(socket, message);
     });
-    socket.on('close', () => roles.delete(socket));
+    socket.on('close', () => {
+      const wasPlayer = roles.get(socket) === 'player';
+      roles.delete(socket);
+      if (wasPlayer) freezeAnchorIfPlayerGone();
+    });
     // ws closes the socket itself after a protocol error; without a listener the error would end the process.
     socket.on('error', (error) => console.error('relay socket error', error.message));
   });
