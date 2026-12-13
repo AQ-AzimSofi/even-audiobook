@@ -4,8 +4,8 @@ Goal: an Even Realities G2 app that shows an audiobook's transcript line by line
 in sync with audio playing from the iPhone through AirPods.
 
 ## Explainers
-- How it works: https://claude.ai/artifact/8RUFc6ARUSqYHxEHMXsXX3 (source: explainer.html)
-- Locked iPhone: https://claude.ai/artifact/HWdm1SCkPEi8UuQzAZ7zwr (source: locked-iphone.html)
+- How it works: explainer.html (superseded by the lock tests)
+- Locked iPhone: locked-iphone.html
 
 ## Decisions so far
 - The glasses never keep time. One clock (the audio player) decides the line,
