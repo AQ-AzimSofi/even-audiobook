@@ -73,3 +73,7 @@ test('resolveLineTarget_nextLineAtEnd_staysAtLast', () => {
 test('resolveLineTarget_replayLine_returnsCurrent', () => {
   assert.equal(resolveLineTarget(CUES, 1, 'replayLine'), 1);
 });
+
+test('resolveLineTarget_emptyCues_throws', () => {
+  assert.throws(() => resolveLineTarget([], -1, 'nextLine'));
+});

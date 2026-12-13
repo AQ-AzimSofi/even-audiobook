@@ -19,6 +19,7 @@ export function findCueIndex(cues: readonly Cue[], timeSecs: number): number {
 }
 
 export function resolveLineTarget(cues: readonly Cue[], currentIndex: number, action: LineAction): number {
+  if (cues.length === 0) throw new Error('resolveLineTarget needs at least one cue');
   const target = currentIndex + LINE_OFFSETS[action];
   return Math.max(0, Math.min(target, cues.length - 1));
 }
