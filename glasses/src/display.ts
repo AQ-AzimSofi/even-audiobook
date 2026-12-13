@@ -18,7 +18,8 @@ const SLOTS = {
 type SlotName = keyof typeof SLOTS;
 type Screen = Record<SlotName, string>;
 
-const shown: Screen = { previous: '', current: '', next: '' };
+// null means the glasses may show anything: a send failed or timed out and could still have been applied late.
+const shown: Record<SlotName, string | null> = { previous: '', current: '', next: '' };
 const inFlight = new Set<SlotName>();
 
 function truncate(text: string, maxChars: number): string {
@@ -53,6 +54,7 @@ export async function createDisplay(bridge: EvenAppBridge): Promise<void> {
 async function sendSlot(bridge: EvenAppBridge, name: SlotName, text: string): Promise<void> {
   const { containerID, containerName } = SLOTS[name];
   inFlight.add(name);
+  shown[name] = null;
   try {
     const timedOut = new Promise<boolean>((resolve) => setTimeout(() => resolve(false), SEND_TIMEOUT_MS));
     const upgrade = bridge.textContainerUpgrade(new TextContainerUpgrade({ containerID, containerName, content: text || ' ' }));
