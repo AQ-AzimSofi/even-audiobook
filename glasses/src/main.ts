@@ -1,8 +1,8 @@
 import { OsEventTypeList, waitForEvenAppBridge } from '@evenrealities/even_hub_sdk';
 import type { EvenAppBridge, EvenHubEvent } from '@evenrealities/even_hub_sdk';
 import { computePositionSecs, connectRelay, findCueIndex, resolveLineTarget } from '@even-audiobook/shared';
-import type { Anchor, Cue, PlayerAction, RelayConnection, ServerMessage } from '@even-audiobook/shared';
-import { createDisplay, screenForCue, screenForMessage, showScreen } from './display.ts';
+import type { Anchor, Cue, Lines, PlayerAction, RelayConnection, ServerMessage } from '@even-audiobook/shared';
+import { createDisplay, screenForCue, screenForLines, screenForMessage, showScreen } from './display.ts';
 
 const RELAY_ORIGIN: string = import.meta.env.VITE_RELAY_ORIGIN ?? '';
 const RELAY_TOKEN: string = import.meta.env.VITE_RELAY_TOKEN ?? '';
@@ -20,6 +20,8 @@ const ACTION_BY_EVENT = new Map<OsEventTypeList, PlayerAction>([
 
 const state = {
   anchor: null as Anchor | null,
+  // Set while a sentence-by-sentence reader (yomi-sapo) is playing; the relay clears it when the Safari player takes over.
+  lines: null as Lines | null,
   loaded: { bookId: '', cues: [] as Cue[] },
   requestingBookId: '',
   failure: null as { bookId: string; retryAtMs: number } | null,
@@ -67,8 +69,9 @@ function displayedCueIndex(cues: readonly Cue[], nowMs: number): number {
 }
 
 function render(bridge: EvenAppBridge): Promise<void> {
+  if (state.lines) return showScreen(bridge, screenForLines(state.lines));
   if (!state.anchor) {
-    return showScreen(bridge, screenForMessage(state.isRelayOpen ? 'Play a book in the Safari player.' : 'Connecting to the player...'));
+    return showScreen(bridge, screenForMessage(state.isRelayOpen ? 'Play a book in yomi-sapo or the Safari player.' : 'Connecting to the player...'));
   }
   const cues = cuesForAnchor();
   if (cues.length === 0) return showScreen(bridge, screenForMessage('Loading the book text...'));
@@ -81,6 +84,11 @@ function refresh(bridge: EvenAppBridge): void {
 }
 
 function onRelayMessage(bridge: EvenAppBridge, message: ServerMessage): void {
+  if (message.type === 'lines') {
+    state.lines = message.lines;
+    refresh(bridge);
+    return;
+  }
   if (message.type !== 'anchor') return;
   state.anchor = message.anchor;
   state.override = null;
