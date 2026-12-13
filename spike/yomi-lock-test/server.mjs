@@ -33,6 +33,12 @@ function streamWithRanges(req, res, filePath) {
   }
   const first = match[1] ? Number(match[1]) : sizeBytes - Number(match[2]);
   const last = match[1] && match[2] ? Math.min(Number(match[2]), sizeBytes - 1) : sizeBytes - 1;
+  const isSatisfiable = (match[1] || match[2]) && first >= 0 && first <= last;
+  if (!isSatisfiable) {
+    res.writeHead(416, { 'Content-Range': `bytes */${sizeBytes}` });
+    res.end();
+    return;
+  }
   res.writeHead(206, {
     'Content-Type': 'audio/mp4',
     'Content-Length': last - first + 1,
