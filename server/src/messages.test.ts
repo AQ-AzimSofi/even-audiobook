@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { parseClientMessage } from './messages.ts';
 
 const VALID_ANCHOR = { bookId: 'b', playing: true, positionSecs: 1, atMs: 2, rate: 1 };
+const VALID_LINES = { previous: 'a', current: 'b', next: 'c' };
 
 test('parseClientMessage_hello_returnsMessage', () => {
   assert.deepEqual(parseClientMessage('{"type":"hello","role":"glasses"}'), { type: 'hello', role: 'glasses' });
@@ -38,4 +39,19 @@ test('parseClientMessage_prototypeKeyType_returnsNull', () => {
   ['valueOf', 'toString', 'hasOwnProperty', '__proto__'].forEach((type) => {
     assert.equal(parseClientMessage(JSON.stringify({ type })), null);
   });
+});
+
+test('parseClientMessage_validLines_returnsOnlyKnownFields', () => {
+  const raw = JSON.stringify({ type: 'lines', lines: { ...VALID_LINES, extra: 'x' } });
+  assert.deepEqual(parseClientMessage(raw), { type: 'lines', lines: VALID_LINES });
+});
+
+test('parseClientMessage_linesWithMissingText_returnsNull', () => {
+  const raw = JSON.stringify({ type: 'lines', lines: { previous: 'a', current: 'b' } });
+  assert.equal(parseClientMessage(raw), null);
+});
+
+test('parseClientMessage_linesLongerThanTheLimit_returnsNull', () => {
+  const raw = JSON.stringify({ type: 'lines', lines: { ...VALID_LINES, current: 'x'.repeat(2_001) } });
+  assert.equal(parseClientMessage(raw), null);
 });
