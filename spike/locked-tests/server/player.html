@@ -1,0 +1,135 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Locked test player</title>
+<style>
+body{margin:0;padding:16px;font:16px/1.5 system-ui,sans-serif;background:#10201b;color:#eef5f1}
+button{font:inherit;min-height:48px;padding:0 20px;border-radius:10px;border:0;background:#ff8a6b;color:#20110b;font-weight:600}
+#status{margin:12px 0;font-size:20px}
+#log{font:12px/1.5 ui-monospace,monospace;color:#9fb8ae;white-space:pre-wrap;max-height:60vh;overflow:auto}
+</style>
+</head>
+<body>
+<h1>Locked test player (tests 1 and 2)</h1>
+<p>Open this in a Safari tab, not from the Home Screen. Tap Start, then follow the steps in the README.</p>
+<button id="start">Start</button>
+<div id="status">Not started</div>
+<audio id="audio" src="/audio" preload="auto"></audio>
+<div id="log"></div>
+<script>
+{
+const LINE_SECS = 5;
+const TICK_MS = 2000;
+const COMMAND_POLL_MS = 1000;
+const audio = document.getElementById('audio');
+const statusLine = document.getElementById('status');
+const logView = document.getElementById('log');
+const lastHidden = { wall_ms: 0, audio_secs: 0, seeks: 0 };
+
+function describeEvent(kind, extra) {
+  return { page: 'safari', kind, client_ms: Date.now(), hidden: document.hidden, audio_secs: audio.currentTime, paused: audio.paused, ...extra };
+}
+
+function showLocally(event) {
+  const time = new Date(event.client_ms).toLocaleTimeString();
+  logView.textContent = `${time} ${event.kind} ${JSON.stringify(event)}\n` + logView.textContent.slice(0, 8000);
+}
+
+function postJson(urlPath, body) {
+  return fetch(urlPath, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body), keepalive: true }).catch(() => null);
+}
+
+function logEvent(kind, extra) {
+  const event = describeEvent(kind, extra);
+  showLocally(event);
+  postJson('/api/log', event);
+}
+
+// Sends the same handler report two ways, to learn which one iOS lets through while locked.
+function reportHandler(action) {
+  logEvent('handler', { action, via: 'fetch' });
+  const beacon = new Blob([JSON.stringify(describeEvent('handler', { action, via: 'beacon' }))], { type: 'application/json' });
+  navigator.sendBeacon('/api/log', beacon);
+}
+
+function postAnchor() {
+  postJson('/api/anchor', { playing: !audio.paused, position_secs: audio.currentTime, at_ms: Date.now(), rate: audio.playbackRate });
+}
+
+function seekByLines(delta) {
+  const currentLine = Math.floor(audio.currentTime / LINE_SECS);
+  audio.currentTime = Math.max(0, (currentLine + delta) * LINE_SECS);
+}
+
+const ACTIONS = {
+  toggle: () => (audio.paused ? audio.play() : audio.pause()),
+  play: () => audio.play(),
+  pause: () => audio.pause(),
+  previoustrack: () => seekByLines(-1),
+  nexttrack: () => seekByLines(1),
+};
+
+// iOS ignores media session handlers registered before playback has started.
+function registerMediaHandlers() {
+  if (!('mediaSession' in navigator)) return;
+  navigator.mediaSession.metadata = new MediaMetadata({ title: 'Locked test', artist: 'even-audiobook spike' });
+  ['play', 'pause', 'previoustrack', 'nexttrack'].forEach((action) => {
+    navigator.mediaSession.setActionHandler(action, () => {
+      ACTIONS[action]();
+      reportHandler(action);
+    });
+  });
+  navigator.mediaSession.setActionHandler('seekbackward', null);
+  navigator.mediaSession.setActionHandler('seekforward', null);
+}
+
+async function applyPendingCommands() {
+  const response = await fetch('/api/command', { cache: 'no-store' }).catch(() => null);
+  if (!response) return;
+  const commands = await response.json();
+  commands.forEach((command) => {
+    const run = ACTIONS[command.action];
+    if (!run) return;
+    run();
+    logEvent('command_applied', { action: command.action, delay_ms: Date.now() - command.issued_ms });
+  });
+}
+
+function onVisibilityChange() {
+  if (document.hidden) {
+    lastHidden.wall_ms = Date.now();
+    lastHidden.audio_secs = audio.currentTime;
+    lastHidden.seeks = 0;
+    logEvent('hidden');
+    return;
+  }
+  logEvent('visible', {
+    hidden_secs: (Date.now() - lastHidden.wall_ms) / 1000,
+    audio_advanced_secs: audio.currentTime - lastHidden.audio_secs,
+    seeks_while_hidden: lastHidden.seeks,
+  });
+}
+
+document.getElementById('start').addEventListener('click', async () => {
+  await fetch('/api/reset', { method: 'POST' });
+  await audio.play();
+  statusLine.textContent = 'Playing. Lock the phone now.';
+  logEvent('start');
+});
+
+audio.addEventListener('playing', registerMediaHandlers);
+audio.addEventListener('seeked', () => { if (document.hidden) lastHidden.seeks += 1; });
+['play', 'pause', 'seeked'].forEach((name) => audio.addEventListener(name, () => {
+  postAnchor();
+  logEvent(`audio_${name}`);
+}));
+audio.addEventListener('error', () => logEvent('audio_error', { code: audio.error?.code }));
+document.addEventListener('visibilitychange', onVisibilityChange);
+setInterval(() => logEvent('tick'), TICK_MS);
+setInterval(applyPendingCommands, COMMAND_POLL_MS);
+}
+</script>
+</body>
+</html>
