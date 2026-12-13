@@ -62,6 +62,10 @@ test('resolveLineTarget_previousLineAtStart_staysAtFirst', () => {
   assert.equal(resolveLineTarget(CUES, 0, 'previousLine'), 0);
 });
 
+test('resolveLineTarget_nextLine_movesForwardOne', () => {
+  assert.equal(resolveLineTarget(CUES, 1, 'nextLine'), 2);
+});
+
 test('resolveLineTarget_nextLineAtEnd_staysAtLast', () => {
   assert.equal(resolveLineTarget(CUES, 2, 'nextLine'), 2);
 });
