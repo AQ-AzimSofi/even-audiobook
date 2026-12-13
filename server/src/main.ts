@@ -1,5 +1,4 @@
 import http from 'node:http';
-import type { Cue } from '@even-audiobook/shared';
 import { checkAccess } from './access.ts';
 import type { AccessDecision } from './access.ts';
 import { loadConfig } from './config.ts';
@@ -10,7 +9,6 @@ import { createRelay } from './relay.ts';
 
 const config = loadConfig();
 const relay = createRelay();
-const cueCache = new Map<string, Cue[]>();
 
 const ACCESS_ERRORS: Record<Exclude<AccessDecision, 'allow'>, number> = { forbidden: 403, unauthorized: 401 };
 
@@ -32,18 +30,10 @@ function findBook(bookId: string): BookFiles | undefined {
   return scanLibrary(config.libraryDir).find((book) => book.id === bookId);
 }
 
-function cuesFor(book: BookFiles): Cue[] {
-  const cached = cueCache.get(book.id);
-  if (cached) return cached;
-  const cues = readCues(book);
-  cueCache.set(book.id, cues);
-  return cues;
-}
-
 function handleBookRoute(req: http.IncomingMessage, res: http.ServerResponse, match: RegExpExecArray): void {
   const book = findBook(decodeURIComponent(match[1]));
   if (!book) return sendJson(res, 404, { error: 'book not found' });
-  if (match[2] === 'timings') return sendJson(res, 200, cuesFor(book));
+  if (match[2] === 'timings') return sendJson(res, 200, readCues(book));
   streamFileWithRanges(req, res, book.audioPath);
 }
 
