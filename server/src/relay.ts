@@ -2,7 +2,7 @@ import type http from 'node:http';
 import type { Duplex } from 'node:stream';
 import { WebSocket, WebSocketServer } from 'ws';
 import { computePositionSecs } from '@even-audiobook/shared';
-import type { Anchor, ClientMessage, ClientRole, ServerMessage } from '@even-audiobook/shared';
+import type { Anchor, ClientMessage, ClientRole, Lines, ServerMessage } from '@even-audiobook/shared';
 import { parseClientMessage } from './messages.ts';
 
 // Tunnels close idle connections, and a ping also reveals sockets that died while the phone slept.
@@ -25,7 +25,8 @@ export function createRelay(): Relay {
   const server = new WebSocketServer({ noServer: true });
   const roles = new Map<WebSocket, ClientRole>();
   const aliveSockets = new WeakSet<WebSocket>();
-  const state = { anchor: null as Anchor | null, anchorReceivedMs: 0 };
+  // The glasses follow whichever player spoke last, so an anchor clears the lines and lines clear the anchor.
+  const state = { anchor: null as Anchor | null, anchorReceivedMs: 0, lines: null as Lines | null };
 
   const send = (socket: WebSocket, message: ServerMessage) => {
     if (socket.readyState !== WebSocket.OPEN) return;
@@ -42,11 +43,22 @@ export function createRelay(): Relay {
     hello: (socket, message) => {
       roles.set(socket, message.role);
       send(socket, { type: 'anchor', anchor: state.anchor });
+      send(socket, { type: 'lines', lines: state.lines });
     },
     anchor: (_socket, message) => {
+      const hadLines = state.lines !== null;
       state.anchor = message.anchor;
       state.anchorReceivedMs = Date.now();
+      state.lines = null;
+      if (hadLines) broadcast('glasses', { type: 'lines', lines: null });
       broadcast('glasses', { type: 'anchor', anchor: message.anchor });
+    },
+    lines: (_socket, message) => {
+      const hadAnchor = state.anchor !== null;
+      state.lines = message.lines;
+      state.anchor = null;
+      if (hadAnchor) broadcast('glasses', { type: 'anchor', anchor: null });
+      broadcast('glasses', { type: 'lines', lines: message.lines });
     },
     command: (_socket, message) => broadcast('player', { type: 'command', action: message.action, issuedMs: Date.now() }),
   };
