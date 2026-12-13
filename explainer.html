@@ -1,0 +1,405 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>G2 audiobook sync</title>
+<meta name="claude:search" content="An interactive explainer for a smart-glasses app that shows an audiobook's transcript line by line while the phone plays the audio. A simulated phone, earbuds and glasses lens play sample lines from one audio clock, with a lock-screen toggle, a prep pipeline, option comparison and a test checklist. Similar to synced lyrics or a karaoke subtitle display.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@300;600;700&family=Inter:wght@400;600&family=Noto+Sans+JP:wght@400;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--bg:#10201b;--panel:#17302a;--line:#2a4a41;--ink:#eef5f1;--mute:#9fb8ae;--lens:#9dffc4;--acc:#ff8a6b;--bad:#ff6b6b;--ok:#7fe0a6;--unk:#ffd166}
+:root[data-theme=light]{color-scheme:dark}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:72px}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,"Noto Sans JP",system-ui,sans-serif;overflow-x:clip}
+.band{padding-block:clamp(28px,4vw,56px);padding-inline:max(5vw,16px)}
+.wrap{max-width:1240px;margin:0 auto}
+h1,h2{font-family:"Inter Tight",Inter,sans-serif;line-height:1.05;margin:0 0 14px}
+h1{font-size:clamp(32px,5vw,50px);font-weight:700}
+h2{font-size:clamp(24px,3vw,34px);font-weight:600}
+h3{margin:0 0 6px;font-size:18px}
+p{margin:0 0 12px;max-width:70ch}
+.lead{font-size:18px;color:var(--ink)}
+.mute{color:var(--mute)}
+small,.small{font-size:13px;color:var(--mute)}
+code{font-family:ui-monospace,Consolas,monospace;font-size:.92em;background:#0b1714;padding:1px 5px;border-radius:4px;overflow-wrap:anywhere}
+pre{overflow-x:auto;background:#0b1714;border:1px solid var(--line);border-radius:10px;padding:14px;font:13.5px/1.5 ui-monospace,Consolas,monospace;margin:0}
+pre code{background:none;padding:0}
+nav.scroll{display:flex;gap:18px;overflow-x:auto;padding:10px max(5vw,16px);border-bottom:1px solid var(--line);font-size:14px}
+nav a{color:var(--mute);text-decoration:none;flex:none}nav a:hover{color:var(--ink)}
+a{color:var(--lens)}
+button,select{font:inherit;min-height:44px;padding:0 16px;border-radius:10px;border:1px solid var(--line);background:var(--panel);color:var(--ink);cursor:pointer}
+button:focus-visible,input:focus-visible,summary:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+button.primary{background:var(--acc);color:#20110b;border-color:var(--acc);font-weight:600}
+button[aria-pressed=true]{background:var(--bad);color:#2a0b0b;border-color:var(--bad);font-weight:600}
+
+/* hero sim */
+.hero{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.25fr);gap:clamp(20px,4vw,48px);align-items:center}
+@media(max-width:860px){.hero{grid-template-columns:minmax(0,1fr)}}
+.stage{background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:18px;display:grid;gap:14px}
+.lensbox{position:relative;background:#050a08;border-radius:14px;aspect-ratio:2/1;display:grid;place-items:center;padding:6% 7%;overflow:hidden;border:6px solid #2d3b37;box-shadow:inset 0 0 40px #0c2a1d}
+.lensbox .px{position:absolute;top:6px;right:10px;font-size:11px;color:#3e6d58;font-family:ui-monospace,monospace}
+.lens{width:100%;display:grid;gap:6px;font-family:"Noto Sans JP",sans-serif;color:var(--lens);text-align:left}
+.lens .prev,.lens .next{opacity:.35;font-size:clamp(12px,1.6vw,15px)}
+.lens .cur{font-size:clamp(16px,2.4vw,22px);font-weight:700;text-shadow:0 0 10px #2bff8a55}
+.lens .bar{font-size:11px;opacity:.5;font-family:ui-monospace,monospace}
+.frozen{position:absolute;inset:auto 0 0 0;background:#3a0f0f;color:#ffd0d0;font-size:13px;padding:6px 10px;display:none}
+.locked .frozen{display:block}
+.row{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+.devices{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;font-size:13px}
+.dev{background:#0f221d;border:1px solid var(--line);border-radius:10px;padding:10px}
+.dev b{display:block;font-size:14px}
+.dev .st{color:var(--ok)}
+.locked .dev.glass .st{color:var(--bad)}
+.locked .dev.ear .st{color:var(--unk)}
+input[type=range]{width:100%;accent-color:var(--acc);height:44px}
+.log{height:132px;overflow:auto;background:#0b1714;border-radius:10px;padding:8px 10px;font:12.5px/1.55 ui-monospace,Consolas,monospace;color:var(--mute)}
+.log .send{color:var(--lens)}.log .skip{color:#d49b9b}
+
+/* compare */
+.two{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px}
+.three{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:18px}
+@media(max-width:860px){.two,.three{grid-template-columns:minmax(0,1fr)}}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:18px}
+.card.pick{border-color:var(--acc);box-shadow:0 0 0 1px var(--acc)}
+.tag{display:inline-block;font-size:13px;padding:2px 10px;border-radius:99px;margin-bottom:8px;font-weight:600}
+.t-ok{background:#1f4a39;color:var(--ok)}.t-bad{background:#4a1f1f;color:#ffb3b3}.t-acc{background:var(--acc);color:#20110b}.t-unk{background:#4a3f1a;color:var(--unk)}
+dl.rows{display:grid;grid-template-columns:8.5em minmax(0,1fr);gap:6px 12px;margin:10px 0 0;font-size:15px}
+dl.rows dt{color:var(--mute)}dl.rows dd{margin:0}
+figure{margin:0}
+figcaption{font-size:14px;color:var(--mute);margin-top:8px}
+svg{max-width:100%;height:auto;display:block}
+.diag{overflow-x:auto}
+
+/* pipeline */
+.pipe{display:flex;flex-wrap:wrap;gap:10px;align-items:stretch}
+.node{flex:1 1 150px;background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:12px;text-align:left;min-height:auto;display:block;color:var(--ink)}
+.node b{display:block;font-size:15px}.node span{font-size:13px;color:var(--mute)}
+.node[aria-expanded=true]{border-color:var(--lens)}
+.node.phone{border-style:dashed}
+.arrow{align-self:center;color:var(--mute);flex:none}
+.detail{margin-top:12px;background:#0b1714;border:1px solid var(--line);border-radius:12px;padding:14px;min-height:96px}
+
+/* checklist */
+ol.tests{list-style:none;padding:0;margin:0;display:grid;gap:10px}
+ol.tests li{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:14px;display:grid;grid-template-columns:auto minmax(0,1fr);gap:4px 14px}
+ol.tests .n{grid-row:span 2;font:700 22px "Inter Tight",sans-serif;color:var(--unk)}
+.copyrow{display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;gap:10px;flex-wrap:wrap}
+footer{border-top:1px solid var(--line)}
+@media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+</style>
+</head>
+<body>
+
+<nav class="scroll" aria-label="Sections">
+  <a href="#sim">How it works</a><a href="#clock">Why one clock</a><a href="#prep">Prep pipeline</a><a href="#screen">What the lens shows</a><a href="#options">Options</a><a href="#tests">Test first</a><a href="#code">Core loop</a><a href="#sources">Sources</a>
+</nav>
+
+<section class="band" id="sim">
+ <div class="wrap hero">
+  <div>
+    <h1>The phone plays the audio, and the same app tells the glasses which line to show</h1>
+    <p class="lead">Build one <b>Even Hub app</b> (a web page that runs inside the Even app on your phone) that is <i>also</i> the audiobook player. The audio element's playback position is the only clock. When it crosses into a new line, the app sends that one line to the glasses. AirPods and glasses can't drift apart, because nothing on the glasses keeps its own time.</p>
+    <p class="mute">Your yomi-sapo pipeline does the hard part offline: it makes <code>timings.json</code>, a list of <code>{index, start, end, text}</code> per line. The app on the phone only does a lookup.</p>
+    <p class="mute">The one real risk: on iOS, the Even docs say the web page may stop running when the phone is locked. Press <b>Lock phone</b> in the demo to see what that means.</p>
+  </div>
+
+  <div class="stage" id="stage">
+    <div class="lensbox" aria-label="Simulated glasses display">
+      <span class="px">G2 576 x 288</span>
+      <div class="lens">
+        <div class="prev" id="lPrev"></div>
+        <div class="cur" id="lCur"></div>
+        <div class="next" id="lNext"></div>
+        <div class="bar" id="lBar"></div>
+      </div>
+      <div class="frozen">Phone locked: on iOS the app's script may pause, so the glasses stop getting new lines.</div>
+    </div>
+    <div class="devices">
+      <div class="dev"><b>Phone</b>Even Hub app (WebView)<br><span class="st" id="sPhone">audio clock 0.0 s</span></div>
+      <div class="dev ear"><b>AirPods</b>phone audio over Bluetooth<br><span class="st" id="sEar">hearing line 1</span></div>
+      <div class="dev glass"><b>G2 glasses</b>display only, no clock<br><span class="st" id="sGlass">showing line 1</span></div>
+    </div>
+    <div class="row">
+      <button class="primary" id="play">Play</button>
+      <button id="back">Previous line</button>
+      <button id="fwd">Next line</button>
+      <button id="lock" aria-pressed="false">Lock phone</button>
+    </div>
+    <label for="scrub" class="small">Audio position (drag to seek)</label>
+    <input type="range" id="scrub" min="0" max="30" step="0.05" value="0">
+    <div class="log" id="log" aria-live="polite"></div>
+    <small>Sample lines and timings, written for this demo. In the green log, each line is one message sent to the glasses.</small>
+  </div>
+ </div>
+</section>
+
+<section class="band" id="clock" style="background:#0d1a16">
+ <div class="wrap">
+  <h2>Why the player and the display must be the same app</h2>
+  <p class="mute">You could keep using a normal player app and run a separate glasses app. But the glasses app cannot read another app's playback position, so it would have to guess with its own timer. Pause, seek, a phone call or Bluetooth lag then breaks the sync.</p>
+  <div class="two">
+   <figure class="card">
+    <span class="tag t-bad">Two apps, two clocks</span>
+    <div class="diag"><svg viewBox="0 0 520 210" role="img" aria-label="Separate player and glasses app each keep their own time and drift apart">
+      <defs><marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="currentColor"/></marker></defs>
+      <g fill="none" stroke="currentColor" stroke-width="1.5" font-size="13">
+       <rect x="10" y="20" width="150" height="56" rx="10"/><rect x="10" y="130" width="150" height="56" rx="10" stroke="#ff6b6b"/>
+       <rect x="360" y="20" width="150" height="56" rx="10"/><rect x="360" y="130" width="150" height="56" rx="10"/>
+       <line x1="160" y1="48" x2="356" y2="48" marker-end="url(#ar)"/>
+       <line x1="160" y1="158" x2="356" y2="158" marker-end="url(#ar)"/>
+       <line x1="85" y1="78" x2="85" y2="128" stroke="#ff6b6b" stroke-dasharray="4 4"/>
+      </g>
+      <g fill="currentColor" font-size="13" text-anchor="middle">
+       <text x="85" y="44">Player app</text><text x="85" y="62" opacity=".7">clock A</text>
+       <text x="85" y="154">Glasses app</text><text x="85" y="172" fill="#ff6b6b">clock B (a guess)</text>
+       <text x="435" y="52">AirPods</text><text x="435" y="162">Glasses</text>
+       <text x="258" y="40">audio</text><text x="258" y="150">text</text>
+       <text x="150" y="108" fill="#ff6b6b" text-anchor="start">cannot read A</text>
+      </g>
+    </svg></div>
+    <figcaption>Pause or seek in the player, and the glasses keep scrolling.</figcaption>
+   </figure>
+   <figure class="card pick">
+    <span class="tag t-ok">One app, one clock</span>
+    <div class="diag"><svg viewBox="0 0 520 210" role="img" aria-label="One app owns the audio element and derives the glasses line from its current time">
+      <defs><marker id="ar2" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="currentColor"/></marker></defs>
+      <g fill="none" stroke="currentColor" stroke-width="1.5">
+       <rect x="10" y="40" width="190" height="130" rx="12" stroke="#7fe0a6"/>
+       <rect x="28" y="64" width="154" height="36" rx="8"/><rect x="28" y="116" width="154" height="36" rx="8"/>
+       <rect x="360" y="20" width="150" height="56" rx="10"/><rect x="360" y="130" width="150" height="56" rx="10"/>
+       <line x1="182" y1="82" x2="356" y2="48" marker-end="url(#ar2)"/>
+       <line x1="105" y1="100" x2="105" y2="114" marker-end="url(#ar2)"/>
+       <line x1="182" y1="134" x2="356" y2="158" marker-end="url(#ar2)"/>
+      </g>
+      <g fill="currentColor" font-size="13" text-anchor="middle">
+       <text x="105" y="34" fill="#7fe0a6">Even Hub app</text>
+       <text x="105" y="87">&lt;audio&gt;.currentTime</text>
+       <text x="105" y="139">find line in cues</text>
+       <text x="435" y="52">AirPods</text><text x="435" y="162">Glasses</text>
+       <text x="275" y="56">audio</text><text x="275" y="136">only on line change</text>
+      </g>
+    </svg></div>
+    <figcaption>Pause, seek or skip: the next lookup uses the real position, so the line is always right.</figcaption>
+   </figure>
+  </div>
+ </div>
+</section>
+
+<section class="band" id="prep">
+ <div class="wrap">
+  <h2>Prep runs once on your PC; the phone only downloads two files</h2>
+  <p class="mute">Tap a box for details. Solid boxes run on your PC, using yomi-sapo. The dashed box is the new part, the glasses app.</p>
+  <div class="pipe" id="pipe"></div>
+  <div class="detail" id="pdetail" aria-live="polite"></div>
+ </div>
+</section>
+
+<section class="band" id="screen" style="background:#0d1a16">
+ <div class="wrap two">
+  <div>
+   <h2>What the lens shows, and how often it changes</h2>
+   <p>The G2 display is 576 x 288 px, green only, and is built from text containers that the app positions. A full-screen text container holds roughly 400 to 500 characters, so one Japanese sentence fits easily.</p>
+   <dl class="rows">
+    <dt>Layout</dt><dd>One text container: previous line, current line, next line. Optionally a small second container for chapter and time.</dd>
+    <dt>Update call</dt><dd><code>textContainerUpgrade</code>: changes text in place without flicker. Avoid <code>rebuildPageContainer</code>, which redraws everything and flickers.</dd>
+    <dt>How often</dt><dd>Once per line, about every 3 to 8 s. That is a few hundred bytes per message, so the glasses battery and Bluetooth cost are negligible.</dd>
+    <dt>Precision</dt><dd>The audio's <code>timeupdate</code> event fires a few times per second, about every 250 ms. That is enough for a line-level display; yomi-sapo already relies on it in <code>useAudioBook.ts</code>.</dd>
+    <dt>Brightness</dt><dd>Text has 5 levels (<code>textColor</code> 0 to 4). It can't dim single lines within one container. To dim the previous and next lines, use three containers.</dd>
+   </dl>
+  </div>
+  <div>
+   <h3>Controls on the glasses</h3>
+   <p class="mute">Touchpad on the temple, or the R1 ring. The SDK delivers these events through <code>bridge.onEvenHubEvent</code>.</p>
+   <dl class="rows">
+    <dt>Tap</dt><dd><code>CLICK_EVENT</code>: play / pause</dd>
+    <dt>Swipe up</dt><dd><code>SCROLL_TOP_EVENT</code>: back one line (seek to <code>cues[i-1].start</code>)</dd>
+    <dt>Swipe down</dt><dd><code>SCROLL_BOTTOM_EVENT</code>: forward one line</dd>
+    <dt>Double tap</dt><dd><code>DOUBLE_CLICK_EVENT</code>: replay the current line, which is useful for 聞き取り practice</dd>
+    <dt>Long press</dt><dd><code>LONG_PRESS_EVENT</code>: toggle furigana or a rephrased line, reusing yomi-sapo's data</dd>
+   </dl>
+  </div>
+ </div>
+</section>
+
+<section class="band" id="options">
+ <div class="wrap">
+  <h2>Three ways to build it; start with A</h2>
+  <div class="three">
+   <div class="card pick">
+    <span class="tag t-acc">A. Even Hub player (recommended)</span>
+    <h3>One web app plays the audio and drives the lens</h3>
+    <dl class="rows">
+     <dt>Sync</dt><dd>Exact: one clock</dd>
+     <dt>Effort</dt><dd>Small. A Vite and TypeScript page using <code>@evenrealities/even_hub_sdk</code></dd>
+     <dt>Official</dt><dd>Yes. Load it with a QR code in dev mode, or package it as <code>.ehpk</code></dd>
+     <dt>Risk</dt><dd>It may pause when the phone is locked (iOS). The docs don't say whether the WebView can play sound</dd>
+     <dt>Reuse</dt><dd>timings.json as is, same seek logic as <code>useAudioBook.ts</code></dd>
+    </dl>
+   </div>
+   <div class="card">
+    <span class="tag t-bad">B. Normal player plus glasses app</span>
+    <h3>Spotify-style "now playing" sync</h3>
+    <dl class="rows">
+     <dt>Sync</dt><dd>Guessed, drifts</dd>
+     <dt>Effort</dt><dd>Small, but it can't be made right</dd>
+     <dt>Official</dt><dd>Yes</dd>
+     <dt>Risk</dt><dd>The glasses app can't read another app's playback position. Existing now-playing apps only show titles and send controls</dd>
+     <dt>Verdict</dt><dd>Don't build this</dd>
+    </dl>
+   </div>
+   <div class="card">
+    <span class="tag t-unk">C. Native app with direct Bluetooth (plan B)</span>
+    <h3>Swift or Kotlin app with background audio that talks to the G2 itself</h3>
+    <dl class="rows">
+     <dt>Sync</dt><dd>Exact: one clock</dd>
+     <dt>Effort</dt><dd>Large. You build a native app and a BLE driver</dd>
+     <dt>Official</dt><dd>No. It uses community reverse-engineered protocols (even-g2-protocol, OpenEvenSdk)</dd>
+     <dt>Risk</dt><dd>It fights the Even app for the connection, and firmware updates can break it</dd>
+     <dt>When</dt><dd>Only if A fails test 2 and you need to listen with the phone locked</dd>
+    </dl>
+   </div>
+  </div>
+ </div>
+</section>
+
+<section class="band" id="tests" style="background:#0d1a16">
+ <div class="wrap">
+  <h2>Test these four things first, in a one-evening spike</h2>
+  <p class="mute">The Even docs either don't cover these or warn about them. Everything else in plan A is documented.</p>
+  <ol class="tests">
+   <li><span class="n">1</span><b>Does <code>&lt;audio&gt;</code> play inside the Even Hub WebView and come out of the AirPods?</b><span class="small">The docs say the SDK has "no audio output". That means no API for it, and the glasses have no speakers. They don't say the WebView can't play sound. Playback must start from a tap on the phone screen, because of WebView autoplay rules.</span></li>
+   <li><span class="n">2</span><b>What happens when the phone is locked for 5 minutes?</b><span class="small">Docs (iOS): "Do not assume JavaScript, timers, or connections keep running after background or lock." Check two things separately: does the audio keep playing, and do lens updates keep arriving? If either stops, keep the screen on while listening, or move to plan C.</span></li>
+   <li><span class="n">3</span><b>Does a tap on the glasses count as a user gesture for <code>audio.play()</code>?</b><span class="small">If it doesn't, resuming from the glasses after a pause may be blocked. A workaround is to never pause the element and to mute it instead.</span></li>
+   <li><span class="n">4</span><b>Can the app load an audio file from your host?</b><span class="small">Network access needs a <code>whitelist</code> origin in <code>app.json</code> and CORS headers on the host. The docs only cover fetch and XHR. If <code>&lt;audio src&gt;</code> is blocked, fetch the file into a Blob URL, or put a short test file inside the package.</span></li>
+  </ol>
+ </div>
+</section>
+
+<section class="band" id="code">
+ <div class="wrap">
+  <div class="copyrow"><h2 style="margin:0">The whole runtime is about 30 lines</h2><button id="copy">Copy</button></div>
+  <p class="mute">This is a sketch. The method names come from the Even Hub docs, but check the exact parameter shapes against the SDK's <code>.d.ts</code> files.</p>
+<pre><code id="src">import { waitForEvenAppBridge } from '@evenrealities/even_hub_sdk';
+
+type Cue = { index: number; start: number; end: number; text: string };
+
+const bridge = await waitForEvenAppBridge();
+const cues: Cue[] = await (await fetch(TIMINGS_URL)).json();   // yomi-sapo *.timings.json
+const audio = new Audio(AUDIO_URL);
+
+// Last cue that has started; during the silence between lines, keep the previous one.
+function findCueIndex(time_secs: number): number {
+  let low = 0, high = cues.length - 1;
+  while (low &lt; high) {
+    const mid = (low + high + 1) &gt;&gt; 1;
+    if (cues[mid].start &lt;= time_secs) low = mid; else high = mid - 1;
+  }
+  return low;
+}
+
+let shownIndex = -1;
+audio.addEventListener('timeupdate', () =&gt; {
+  const index = findCueIndex(audio.currentTime);
+  if (index === shownIndex) return;
+  shownIndex = index;
+  bridge.textContainerUpgrade({ containerID: 1, containerName: 'line', content: cues[index].text });
+});
+
+const seekToCue = (index: number) =&gt; { audio.currentTime = cues[Math.max(0, Math.min(index, cues.length - 1))].start; };
+
+bridge.onEvenHubEvent((event) =&gt; {
+  const type = event.sysEvent?.eventType ?? event.textEvent?.eventType;
+  if (type === CLICK_EVENT) return audio.paused ? audio.play() : audio.pause();
+  if (type === SCROLL_TOP_EVENT) return seekToCue(shownIndex - 1);
+  if (type === SCROLL_BOTTOM_EVENT) return seekToCue(shownIndex + 1);
+  if (type === DOUBLE_CLICK_EVENT) return seekToCue(shownIndex);
+});</code></pre>
+  <p class="small" style="margin-top:10px">The <code>timeupdate</code> handler sends only when the line index changes, so a pause, seek or skip fixes itself on the next event.</p>
+ </div>
+</section>
+
+<footer class="band" id="sources">
+ <div class="wrap">
+  <h2>Sources</h2>
+  <p class="small">Even Hub docs: <a href="https://hub.evenrealities.com/docs/build/display">display</a>, <a href="https://hub.evenrealities.com/docs/build/device-apis">device APIs</a>, <a href="https://hub.evenrealities.com/docs/build/background-lifecycle">background and lifecycle</a>, <a href="https://hub.evenrealities.com/docs/build/networking">networking</a>, <a href="https://hub.evenrealities.com/docs/test/local-testing">local testing</a>, <a href="https://hub.evenrealities.com/docs/ship/packaging">packaging</a>. Community: <a href="https://github.com/pangoleen/awesome-even-realities-g2">awesome-even-realities-g2</a> (lyrics apps, BLE protocol projects), <a href="https://nervegna.substack.com/p/living-with-and-building-for-the">a G2 developer write-up</a>. yomi-sapo: <code>scripts/audio/align-transcript.py</code>, <code>scripts/audio/build-narration.ts</code>, <code>app/hooks/useAudioBook.ts</code>.</p>
+ </div>
+</footer>
+
+<script>
+{
+const cues=[
+ {start:0.4,end:3.6,text:"吾輩は猫である。"},
+ {start:4.1,end:7.0,text:"名前はまだ無い。"},
+ {start:7.6,end:12.8,text:"どこで生れたかとんと見当がつかぬ。"},
+ {start:13.4,end:19.9,text:"何でも薄暗いじめじめした所でニャーニャー泣いていた事だけは記憶している。"},
+ {start:20.5,end:24.2,text:"吾輩はここで始めて人間というものを見た。"},
+ {start:24.8,end:29.6,text:"しかもあとで聞くとそれは書生という人間中で一番獰悪な種族であったそうだ。"}
+];
+const $=id=>document.getElementById(id);
+const stage=$('stage'),scrub=$('scrub'),log=$('log'),playBtn=$('play'),lockBtn=$('lock');
+const st={t:0,playing:false,locked:false,shown:-1,heard:-1,last:0};
+const find=t=>{let i=0;for(let k=0;k<cues.length;k++){if(cues[k].start<=t)i=k}return i};
+const addLog=(html)=>{const d=document.createElement('div');d.innerHTML=html;log.appendChild(d);log.scrollTop=log.scrollHeight;while(log.children.length>60)log.firstChild.remove()};
+function paintLens(i){
+  $('lPrev').textContent=cues[i-1]?.text||'';
+  $('lCur').textContent=cues[i].text;
+  $('lNext').textContent=cues[i+1]?.text||'';
+  $('lBar').textContent=`line ${i+1}/${cues.length}`;
+  $('sGlass').textContent=`showing line ${i+1}`;
+}
+function tick(){
+  const i=find(st.t);
+  scrub.value=st.t;
+  $('sPhone').textContent=`audio clock ${st.t.toFixed(1)} s`;
+  if(i!==st.heard){st.heard=i}
+  $('sEar').textContent=st.locked?`hearing line ${i+1}? (test 2)`:`hearing line ${i+1}`;
+  if(i===st.shown)return;
+  if(st.locked){addLog(`<span class="skip">t=${st.t.toFixed(2)}s  line ${i+1}  not sent: script paused while locked</span>`);st.shown=i;return}
+  st.shown=i;paintLens(i);
+  addLog(`<span class="send">t=${st.t.toFixed(2)}s  line ${i+1}  textContainerUpgrade(${cues[i].text.length} chars)</span>`);
+}
+function loop(ts){
+  if(!st.playing)return;
+  const dt=st.last?(ts-st.last)/1000:0;st.last=ts;
+  st.t=Math.min(30,st.t+dt);
+  if(st.t>=30){st.playing=false;playBtn.textContent='Play';st.t=0}
+  tick();
+  requestAnimationFrame(loop);
+}
+playBtn.addEventListener('click',()=>{
+  st.playing=!st.playing;st.last=0;playBtn.textContent=st.playing?'Pause':'Play';
+  addLog(st.playing?'audio.play()':'audio.pause(): glasses keep the current line');
+  if(st.playing)requestAnimationFrame(loop);
+});
+const seek=i=>{const k=Math.max(0,Math.min(i,cues.length-1));st.t=cues[k].start;addLog(`seek to cues[${k}].start = ${cues[k].start}s`);tick()};
+$('back').addEventListener('click',()=>seek(find(st.t)-1));
+$('fwd').addEventListener('click',()=>seek(find(st.t)+1));
+scrub.addEventListener('input',()=>{st.t=+scrub.value;tick()});
+lockBtn.addEventListener('click',()=>{
+  st.locked=!st.locked;lockBtn.setAttribute('aria-pressed',st.locked);lockBtn.textContent=st.locked?'Unlock phone':'Lock phone';
+  stage.classList.toggle('locked',st.locked);
+  addLog(st.locked?'<span class="skip">phone locked (iOS): WebView may suspend</span>':'phone unlocked: next timeupdate catches up');
+  if(!st.locked){st.shown=-1;tick()}
+});
+paintLens(0);st.shown=0;addLog('ready: cues loaded, tap Play');
+
+const steps=[
+ {b:'Audio file',s:'audiobook, podcast, lecture',d:'Any spoken Japanese audio. Convert it to mono MP3 or AAC with ffmpeg so it starts fast (<code>+faststart</code>), as yomi-sapo already does for S3.'},
+ {b:'Timings',s:'one of two ways',d:'<b>If you have the book text:</b> <code>scripts/audio/align-transcript.py</code> uses chapter marks, silences and mora counts to write <code>&lt;audio&gt;.timings.json</code>.<br><b>If you have no text:</b> run SubPlz or Whisper, then convert its segments to the same <code>[{index,start,end,text}]</code> shape. Their timestamps are measured from the audio, so you can skip alignment.'},
+ {b:'Line cleanup',s:'optional',d:'Merge or split segments into readable lines. Keep each line short enough for the lens, about 1 to 2 sentences. The text and its times must come from the same file.'},
+ {b:'Host',s:'S3 + CORS',d:'Upload the audio and timings.json. Add your bucket origin to the <code>network</code> whitelist in <code>app.json</code> (one full https origin per entry) and allow CORS on the bucket. You do <b>not</b> need <code>build-narration.ts</code>: that maps cues to yomi-sapo reader units, while the glasses show transcript lines directly.'},
+ {b:'Even Hub app',s:'on the phone',d:'Downloads the two files, plays the audio and pushes the current line to the glasses. In dev, run <code>evenhub qr --url http://&lt;lan-ip&gt;:5173</code> and scan the code in the Even app. Later, package it with <code>evenhub pack</code>.',phone:1}
+];
+const pipe=$('pipe'),pd=$('pdetail');
+pipe.innerHTML=steps.map((s,i)=>`${i?'<span class="arrow" aria-hidden="true">&rarr;</span>':''}<button class="node${s.phone?' phone':''}" data-i="${i}" aria-expanded="false"><b>${s.b}</b><span>${s.s}</span></button>`).join('');
+const open=i=>{pipe.querySelectorAll('.node').forEach(n=>n.setAttribute('aria-expanded',n.dataset.i==i));pd.innerHTML=`<b>${steps[i].b}</b><br>${steps[i].d}`};
+pipe.addEventListener('click',e=>{const n=e.target.closest('.node');if(n)open(+n.dataset.i)});
+open(1);
+
+$('copy').addEventListener('click',async()=>{try{await navigator.clipboard.writeText($('src').textContent);$('copy').textContent='Copied'}catch{$('copy').textContent='Copy failed'}setTimeout(()=>$('copy').textContent='Copy',1500)});
+}
+</script>
+</body>
+</html>
