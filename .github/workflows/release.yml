@@ -15,9 +15,11 @@ jobs:
   release:
     runs-on: ubuntu-latest
     steps:
+      # Only the last step needs the write token, and it gets it explicitly, so it is
+      # kept out of .git/config where install scripts could read it.
       - uses: actions/checkout@v4
         with:
-          fetch-depth: 0
+          persist-credentials: false
       - uses: actions/setup-node@v4
         with:
           node-version: "24"
