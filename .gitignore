@@ -5,3 +5,4 @@ dist/
 *.ehpk
 library/
 .env
+events.jsonl
