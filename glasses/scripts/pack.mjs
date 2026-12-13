@@ -11,7 +11,8 @@ function fail(message) {
   process.exit(1);
 }
 
-const relayOrigin = process.env.RELAY_ORIGIN ? new URL(process.env.RELAY_ORIGIN).origin : '';
+const rawOrigin = process.env.RELAY_ORIGIN ?? '';
+const relayOrigin = URL.canParse(rawOrigin) ? new URL(rawOrigin).origin : '';
 const relayToken = process.env.RELAY_TOKEN ?? '';
 if (!relayOrigin.startsWith('https://')) fail('Set RELAY_ORIGIN to the https address of the tunnel, e.g. https://abc.trycloudflare.com');
 if (relayToken.length < 16) fail('Set RELAY_TOKEN to the same value the server uses (16+ characters).');
