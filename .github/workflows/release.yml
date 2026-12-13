@@ -1,0 +1,57 @@
+name: Release
+
+on:
+  push:
+    branches: [main]
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+          cache: npm
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm test
+      - run: npm run build
+      - name: Package the server and player
+        id: package
+        run: |
+          version="0.$(date -u +%Y%m%d).${{ github.run_number }}"
+          name="even-audiobook-${version}"
+          mkdir -p "release/${name}/web"
+          cp -r shared server .env.example "release/${name}/"
+          cp -r web/dist "release/${name}/web/"
+          # Only the server runs from the package; the player ships as static files.
+          node -e '
+            const root = require("./package.json");
+            const runtime = { name: root.name, private: true, type: "module", engines: root.engines,
+              workspaces: ["shared", "server"], scripts: { start: root.scripts.start } };
+            require("fs").writeFileSync(process.argv[1], JSON.stringify(runtime, null, 2) + "\n");
+          ' "release/${name}/package.json"
+          (cd "release/${name}" && npm install --omit=dev --no-audit --no-fund)
+          tar -czf "release/${name}.tar.gz" -C release "${name}"
+          echo "version=${version}" >> "$GITHUB_OUTPUT"
+          echo "asset=release/${name}.tar.gz" >> "$GITHUB_OUTPUT"
+      # The glasses package is not attached: it carries the relay token, and assets
+      # of a public repo are public.
+      - name: Create the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "v${{ steps.package.outputs.version }}" "${{ steps.package.outputs.asset }}" \
+            --target "${{ github.sha }}" \
+            --title "v${{ steps.package.outputs.version }}" \
+            --generate-notes
